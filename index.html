@@ -3069,15 +3069,15 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     const centerRow=Math.floor((player.y+player.h/2)/TILE);
     const inPatch=(t,c,r)=>c>=t.col && c<t.col+t.w && r>=t.row && r<t.row+t.h;
     let onTile=erosionTiles.find(t=>t.state==='active' && inPatch(t,centerCol,centerRow));
-    // slopes: blankets go on from the TOP down (never from the side). Standing just above a slope patch
-    // facing downhill counts; anywhere else on a slope patch, holding the button only gives a hint.
+    // slopes: the blanket always unrolls from the TOP down. Standing on the patch (top/middle of it, any
+    // facing) or just above it facing downhill starts it; only from the very bottom do you get a hint.
     if(!onTile && player.facing==='down'){
       const below=erosionTiles.find(t=>t.state==='active' && inPatch(t,centerCol,centerRow+1));
       if(below && isSlopePatch(below)) onTile=below;
     }
     player.hintT=Math.max(0,(player.hintT||0)-dt);
     if(onTile && isSlopePatch(onTile) && IN.action && !(player.layTarget===onTile && player.layProgress>0)
-       && !(player.facing==='down' && centerRow<=onTile.row)){
+       && !(onTile.h<2 || (player.y+player.h/2) <= onTile.row*TILE + onTile.h*TILE*0.65)){   // anywhere in the top ~2/3 of the patch, any facing
       if(player.hintT<=0){ popup(clamp(player.x+player.w/2,64,VIEW_W-64), player.y-8, 'FROM THE TOP!', '#ff6a4a'); sfx.blip(); player.hintT=1.1; }
       onTile=null;
     }
