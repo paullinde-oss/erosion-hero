@@ -4288,12 +4288,14 @@
     if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
     else if(v.y>0) player.facing='down'; else player.facing='up';
     player.moving=true; player.animTime+=dt;
-    // slick with runoff: without up/down input the hero slowly slides back down the hill (gentle)
+    // slick with runoff: let go of up/down and the hero starts sliding back down the hill, picking up
+    // speed over about a second; climbing is slower than walking, going downhill a little quicker
     player.sliding=v.y===0;
-    const slip=player.sliding?9:0;
-    if(player.sliding) slopeDust(player, player.x+player.w/2, player.y+player.h, dt*0.5);
+    player.slipV=player.sliding?Math.min(28,(player.slipV||0)+28*dt):0;
+    if(player.sliding && player.slipV>6) slopeDust(player, player.x+player.w/2, player.y+player.h, dt);
+    const vy=v.y<0?v.y*player.speed*0.85:v.y>0?v.y*player.speed*1.1:player.slipV;
     player.x=clamp(player.x+v.x*player.speed*dt, VR_L+2, VR_R-2-player.w);
-    player.y=clamp(player.y+(v.y*player.speed+slip)*dt, 18, VIEW_H-6-player.h);
+    player.y=clamp(player.y+vy*dt, 18, VIEW_H-6-player.h);
     });
 
     const scrollSpeed=lvl.scrollSpeed*(1+Math.min(1,rainProgress)*0.25);
