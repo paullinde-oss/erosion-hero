@@ -888,6 +888,13 @@
     try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); }catch(e){ return {}; }
   })());
   function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }catch(e){} }
+  // On the website every fresh load starts in PUBLIC mode, even if Conference was switched on earlier in
+  // this browser (Conference then lasts only until the page is reloaded). The offline booth file
+  // (opened from disk) keeps whatever mode the operator saved. ?mode=conference forces Conference.
+  const ON_WEB=/^https?:$/.test(location.protocol);
+  const urlMode=(new URLSearchParams(location.search).get('mode')||'').toLowerCase();
+  if(urlMode==='conference'||urlMode==='show') settings.mode='show';
+  else if(ON_WEB) settings.mode='public';
   // One switch for players: SOUND turns music and sound effects on or off together
   // (pause menu, the speaker on the title screen, or the M key). The operator menu still sets them separately.
   const soundOn=()=>settings.music||settings.sfx;
