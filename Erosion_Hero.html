@@ -2815,7 +2815,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
         const q=k/0.45, hx=q<0.6?10+q/0.6*46:56+(q-0.6)/0.4*(px-60), hy=q<0.6?24:24+(q-0.6)/0.4*(py+16-24);
         hero(hx, hy, q<0.6?'right':'down', true);
       } else if(k<0.45) hero(14+(k/0.45)*(px-18), py+16, 'right', true);
-      else if(k<0.85){ const d=HERO.lay.right; c.drawImage(d.img, px-d.w+10, py+16-d.h, d.w, d.h); }
+      else if(k<0.85){ const d=HERO.lay.right; c.drawImage(d.img, px+Math.round(32*p)+4-d.w, py+16-d.h, d.w, d.h); }   // behind the roll, on the fresh blanket
       else hero(px-6, py+16, 'down', false);
     } else if(kind==='slope'){
       grass();
@@ -4072,30 +4072,25 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     if(player.laying && player.layTarget){
       const t=player.layTarget, p=Math.max(0.04,player.layProgress);
       const x=t.col*TILE, y=t.row*TILE, W=t.w*TILE, H=t.h*TILE;
-      const pose=HERO.lay[player.layDir]||HERO.lay.down;
+      let pose=HERO.lay[player.layDir]||HERO.lay.down;
       const snap=v=>Math.round(v*2)/2;
       let px, py;
-      if(player.layDir==='slope'){       // slopes: rolled from the top edge downhill, hero behind the roll
+      // the blanket starts at the edge the hero came in from and unrolls in the direction they face, the hero
+      // walking behind the roll on the fresh blanket. Slopes always go from the top edge downhill.
+      const dir=player.layDir==='slope'?'down':player.layDir;
+      if(player.layDir==='slope') pose=HERO.lay.down||pose;
+      if(dir==='down'){                  // from the top edge, growing down; hero above the leading edge
         const L=H*p; drawBlanketRect(x,y,W,L);
-        const ry=Math.round(y+L)-3;          // leading edge: the hero's own roll (in the laying pose) sits here
-        const dpose=HERO.lay.down||pose;
-        px=x+W/2-dpose.w/2; py=ry+2-dpose.h;
-        ctx.fillStyle='rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(px+dpose.w/2, py+dpose.h-1, dpose.w*0.4, 2, 0, 0, Math.PI*2); ctx.fill();
-        ctx.drawImage(dpose.img, snap(px), snap(py), dpose.w, dpose.h);
-        drawPTag(px+dpose.w/2, py);
-        return;
-      } else if(player.layDir==='down'){        // blanket below the hero, growing up from the bottom edge
+        px=x+W/2-pose.w/2; py=y+L+4-pose.h;
+      } else if(dir==='up'){             // from the bottom edge, growing up; hero below the leading edge
         const L=H*p; drawBlanketRect(x,y+H-L,W,L);
-        px=x+W/2-pose.w/2; py=y+H-L+4-pose.h;
-      } else if(player.layDir==='up'){   // blanket above, growing down from the top edge
-        const L=H*p; drawBlanketRect(x,y,W,L);
-        px=x+W/2-pose.w/2; py=y+L-3;
-      } else if(player.layDir==='left'){ // blanket to the left, growing right from the left edge
-        const L=W*p; drawBlanketRect(x,y,L,H);
-        px=x+L-4; py=y+H+1-pose.h;
-      } else {                           // blanket to the right, growing left from the right edge
+        px=x+W/2-pose.w/2; py=y+H-L-3;
+      } else if(dir==='left'){           // from the right edge, growing left; hero right of the leading edge
         const L=W*p; drawBlanketRect(x+W-L,y,L,H);
-        px=x+W-L+4-pose.w; py=y+H+1-pose.h;
+        px=x+W-L-4; py=y+H+1-pose.h;
+      } else {                           // from the left edge, growing right; hero left of the leading edge
+        const L=W*p; drawBlanketRect(x,y,L,H);
+        px=x+L+4-pose.w; py=y+H+1-pose.h;
       }
       ctx.fillStyle='rgba(0,0,0,0.28)';
       ctx.beginPath(); ctx.ellipse(px+pose.w/2, py+pose.h-1, pose.w*0.4, 2, 0, 0, Math.PI*2); ctx.fill();
