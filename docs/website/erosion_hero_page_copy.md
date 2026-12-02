@@ -22,7 +22,7 @@
 Play Erosion Hero
 
 ## Intro paragraph
-The retro arcade game from the BMP Supplies booth is now online. Lay erosion control blankets before the rain washes the soil away, protect storm drains on busy streets, and steer a turbidity curtain into place, all while dodging the Inspector. How far can you get?
+A free retro arcade game from BMP Supplies. Lay erosion control blankets before the rain washes the soil away, protect storm drains on busy streets, and steer a turbidity curtain into place, all while dodging the Inspector. How far can you get?
 
 ## Button text
 PLAY NOW
@@ -34,6 +34,3 @@ PLAY NOW
 
 ## Small print
 Free to play in your browser on a computer, tablet or phone. No download needed.
-
-## Optional line for visitors who played at the show
-Played at our booth? See if you can beat your score.
