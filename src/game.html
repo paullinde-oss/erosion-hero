@@ -4028,6 +4028,34 @@
     if(!grid.length) return;
     // grass everywhere inside the fence, as one continuous texture
     fillTex('grass',0.25,0,0,VIEW_W,VIEW_H,'#4c7a3a');
+    // each yard site has its own look: a mowed lawn, a dry graded hillside, a marshy pond edge
+    const site=(LEVELS[levelIdx]||{}).name;
+    const look=site==='HILLSIDE GRADING'?'hill':site==='DETENTION POND'?'pond':'lot';
+    if(look==='hill'){ ctx.fillStyle='rgba(150,120,50,.30)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
+    else if(look==='pond'){ ctx.fillStyle='rgba(20,70,70,.22)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
+    else { ctx.fillStyle='rgba(90,170,60,.10)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
+    const wet=(c,r)=>grid[r]&&grid[r][c]==='~';
+    for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++){
+      if(grid[r][c]!=='.') continue;
+      const x=c*TILE, y=r*TILE, h=hash2(c+7,r+3);
+      if(look==='lot'){
+        if(r%2===0){ ctx.fillStyle='rgba(255,255,255,.05)'; ctx.fillRect(x,y,TILE,TILE); }   // mowing stripes
+        if(h%9===0){ const fx=x+3+(h>>4)%9, fy=y+3+(h>>8)%9; ctx.fillStyle=['#fff','#f2dc9b','#f29ac8','#ffd84a'][(h>>12)%4];
+          ctx.fillRect(fx,fy,1,1); ctx.fillRect(fx+2,fy+1,1,1); ctx.fillRect(fx+1,fy+2,1,1); }
+        if(h%23===0){ ctx.fillStyle='#2f5a26'; ctx.fillRect(x+4,y+6,8,6); ctx.fillStyle='#3e7a32'; ctx.fillRect(x+5,y+5,6,5); ctx.fillStyle='#5aa04a'; ctx.fillRect(x+6,y+6,2,2); }  // shrub
+      } else if(look==='hill'){
+        if(h%5===0){ ctx.fillStyle='rgba(120,85,40,.45)'; ctx.fillRect(x+(h>>4)%10,y+(h>>8)%10,5,3); }   // bare dirt scuffs
+        if(h%11===0){ const rx=x+2+(h>>3)%10, ry=y+3+(h>>9)%9; ctx.fillStyle='#5e5a52'; ctx.fillRect(rx,ry,4,3); ctx.fillStyle='#8a857a'; ctx.fillRect(rx,ry,3,1); }  // rocks
+        if(h%29===0){ ctx.fillStyle='#8a6a3a'; ctx.fillRect(x+8,y+3,1,10); ctx.fillStyle='#ff6a1a'; ctx.fillRect(x+9,y+3,3,2); }  // survey stake + flag
+      } else {
+        const near=wet(c-1,r)||wet(c+1,r)||wet(c,r-1)||wet(c,r+1);
+        if(near && h%2===0){   // cattails along the water
+          for(let k=0;k<3;k++){ const rx=x+2+k*5+(h>>k)%2; ctx.fillStyle='#3e6a2a'; ctx.fillRect(rx,y+4,1,9); ctx.fillStyle='#6b3f1e'; ctx.fillRect(rx,y+3,1,3); }
+        }
+        if(h%7===0){ ctx.fillStyle='#2e5a3a'; ctx.fillRect(x+(h>>4)%12,y+(h>>8)%11,1,4); ctx.fillRect(x+(h>>4)%12+2,y+(h>>8)%11+1,1,3); }  // marsh grass
+        if(h%13===0){ ctx.fillStyle='rgba(60,110,140,.35)'; ctx.fillRect(x+3+(h>>5)%6,y+5+(h>>9)%5,6,3); }  // puddle
+      }
+    }
     for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++){
       const ch=grid[r][c];
       const x=c*TILE, y=r*TILE;
@@ -4040,7 +4068,8 @@
         fillTex(ch==='D'?'soil':'slope',GROUND_SCALE,x,y,TILE,TILE,'#b0743f');
         ctx.fillStyle='rgba(48,24,8,.34)'; ctx.fillRect(x,y,TILE,TILE);
       }
-      else if(ch==='~') drawWater(c,r);
+      else if(ch==='~'){ drawWater(c,r);
+        if(look==='pond'){ const h=hash2(c,r+11); if(h%3===0){ const lx=x+3+(h>>4)%8, ly=y+3+(h>>8)%8; ctx.fillStyle='#3e7a3a'; ctx.fillRect(lx,ly,4,3); ctx.fillStyle='#5aa04a'; ctx.fillRect(lx,ly,3,1); if(h%9===0){ ctx.fillStyle='#f29ac8'; ctx.fillRect(lx+1,ly-1,2,1); } } } }
     }
     drawPatchEdges();
     drawSiltFence();
