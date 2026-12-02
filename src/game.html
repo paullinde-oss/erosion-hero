@@ -2176,7 +2176,7 @@
       const route=patrolRoute(lay.patrol);
       const setInsp=(ins, path)=>{
         ins.path=path; ins.x=path[0].x; ins.y=path[0].y;
-        ins.wpIndex=1%path.length; ins.speed=lvl.inspectorSpeed; ins.seenTimer=0; ins.alerted=false; ins.animTime=0;
+        ins.wpIndex=1%path.length; ins.speed=lvl.inspectorSpeed; ins.seenTimer=0; ins.alerted=false; ins.animTime=0; ins.say=null; ins.sayT=0; ins.quietT=0; ins.idleT=null;
         const t=path[ins.wpIndex]; const d=Math.hypot(t.x-ins.x,t.y-ins.y)||1;
         ins.dirx=(t.x-ins.x)/d; ins.diry=(t.y-ins.y)/d;
       };
@@ -3119,6 +3119,8 @@
       if(player.layTick<=0){ sfx.layTick(player.layProgress); player.layTick=0.11; }
       if(player.layProgress>=1){
         onTile.state='covered';
+        { const ni=nearestInsp((onTile.col+onTile.w/2)*TILE,(onTile.row+onTile.h/2)*TILE);
+          if(ni && Math.hypot(ni.x-(onTile.col+onTile.w/2)*TILE, ni.y-(onTile.row+onTile.h/2)*TILE)<90 && Math.random()<0.6) inspSay(ni,'cover'); }
         const cx=(onTile.col+onTile.w/2)*TILE, cy=(onTile.row+onTile.h/2)*TILE;
         burst(cx,cy,20,['#d6b25e','#f2dc9b','#a9823b'],55,0.6);
         popup(cx,cy-10,'+'+PTS_BLANKET);
@@ -3162,13 +3164,34 @@
         const cx=(t.col+t.w/2)*TILE, cy=(t.row+t.h/2)*TILE;
         burst(cx,cy,26,['#5e3f24','#7a5230','#3a2a18','#4a7aa0'],60,0.7);
         sfx.washout();
+        inspSay(nearestInsp(cx,cy),'washout',true);
         loseLife('WASHED OUT!', cx, cy-6);
         if(state!=='PLAYING') return;
       }
     }
   }
 
+  // ---- the Inspector talks: short one-liners in a speech bubble (a few words, easy to read mid-game) ----
+  const INSP_LINES={
+    idle:['I SEE MUD!','WHERE\'S YOUR SWPPP?','RAIN\'S COMING!','NOT ON MY WATCH!','CHECKLIST TIME!','THAT LOOKS BARE...','I LOVE A GOOD AUDIT','SILT? NOT TODAY!'],
+    spot:['HEY! YOU!','FREEZE!','I SEE YOU!','OI!'],
+    caught:['WRITE-UP!','THAT\'S A FINE!','VIOLATION!','GOTCHA!'],
+    washout:['SEDIMENT! FINE!','TOO SLOW!','IT\'S IN THE CREEK!','UNACCEPTABLE!'],
+    cover:['HMPH. NOT BAD.','...FINE.','LUCKY.','I\'LL ALLOW IT.']
+  };
+  const pick=a=>a[(Math.random()*a.length)|0];
+  function inspSay(ins, kind, force){
+    if(!ins) return;
+    if(!force && (ins.sayT>0 || (ins.quietT||0)>0)) return;
+    ins.say=pick(INSP_LINES[kind]); ins.sayT=kind==='idle'?2.2:1.7; ins.quietT=ins.sayT+(kind==='idle'?0:1.2);
+  }
+  function nearestInsp(x,y){ let best=null,bd=1e9; for(const i of inspectors){ const d=Math.hypot(i.x-x,i.y-y); if(d<bd){bd=d;best=i;} } return best; }
   function updateInspector(dt){
+    eachInsp(ins=>{
+      ins.sayT=Math.max(0,(ins.sayT||0)-dt); ins.quietT=Math.max(0,(ins.quietT||0)-dt);
+      ins.idleT=(ins.idleT==null?4+Math.random()*4:ins.idleT)-dt;
+      if(ins.idleT<=0){ ins.idleT=9+Math.random()*7; inspSay(ins,'idle'); }
+    });
     eachInsp(ins=>{
       inspectorMove(dt);
       eachP(()=>inspectorSight(dt));
@@ -3239,10 +3262,11 @@
       if(dot>Math.cos(INSPECTOR_HALF_ANGLE)) spotted=true;
     }
     if(spotted && invulnTimer<=0){
-      if(!inspector.alerted){ inspector.alerted=true; sfx.alert(); }
+      if(!inspector.alerted){ inspector.alerted=true; sfx.alert(); inspSay(inspector,'spot'); }
       inspector.seenTimer+=dt;
       if(inspector.seenTimer>SPOT_TIME){
         inspector.seenTimer=0; inspector.alerted=false;
+        inspSay(inspector,'caught',true);
         loseLife('CAUGHT BY\nTHE INSPECTOR!', px, py-12);
       }
     } else {
@@ -4147,7 +4171,16 @@
   }
   function drawInspector(){
     drawWalker('inspDown','inspUp','inspSide', inspectorFacing(), inspector.animTime, true, inspector.x, inspector.y+6, 14, 24);
-    if(inspector.seenTimer>0){
+    if(inspector.sayT>0 && inspector.say){   // speech bubble (replaces the ! while he talks)
+      ctx.font='6px '+FONT; const tw=Math.ceil(ctx.measureText(inspector.say).width);
+      const w=tw+8, h=12, cx=Math.round(inspector.x);
+      const bx=clamp(cx-Math.round(w/2), 2, VIEW_W-2-w), by=Math.max(18, Math.round(inspector.y-42));
+      ctx.fillStyle='#0d0b08'; ctx.fillRect(bx-1,by-1,w+2,h+2);
+      ctx.fillStyle='#fff3c4'; ctx.fillRect(bx,by,w,h);
+      const tx=clamp(cx,bx+3,bx+w-5); ctx.fillStyle='#0d0b08'; ctx.fillRect(tx-1,by+h+1,4,2); ctx.fillRect(tx,by+h+3,2,2);
+      ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by+h,2,2);
+      ctx.fillStyle='#0d0b08'; ctx.textAlign='left'; ctx.fillText(inspector.say, bx+4, by+9);
+    } else if(inspector.seenTimer>0){
       // alert bubble
       const bx=Math.round(inspector.x-4), by=Math.round(inspector.y-30+Math.sin(gameTime*20));
       ctx.fillStyle='#0d0b08'; ctx.fillRect(bx-1,by-1,10,11);
