@@ -1026,7 +1026,7 @@
       ],
       duration:32,
       scrollSpeed:26,
-      basinSpawnInterval:3.6, basinMax:2,
+      basinSpawnInterval:3.1, basinMax:3,
       carSpeed:47, carScale:1.15,
       obstacleIntervalMin:2.3, obstacleIntervalMax:3.6,
       bmpTruckAt:[0.45],
@@ -2119,7 +2119,7 @@
     if(coop){ player=P[0].o; HERO=P[0].hero; IN=held; }
     particles=[]; popups=[]; banner=null;
     rainProgress=0; invulnTimer=0;
-    player.layProgress=0; player.layTarget=null; player.laying=false; player.facing='down'; player.moving=false;
+    player.layProgress=0; player.layTarget=null; player.laying=false; player.facing='down'; player.moving=false; player.sliding=false;
     siteStats={covers:0,hits:0}; midDrains=0; bandHist=[]; prevGap=9; sinceSpawn=9;
     if(lvl.type==='road' && lvl.dir==='up'){
       grid=[]; erosionTiles=[]; obstacles=[]; basins=[];
@@ -3222,6 +3222,7 @@
 
   function updateRoad(dt,lvl){
     eachP(()=>{
+    player.sliding=false;
     const v=inputVec();
     if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
     else if(v.y<0) player.facing='up'; else if(v.y>0) player.facing='down';
@@ -4287,8 +4288,12 @@
     if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
     else if(v.y>0) player.facing='down'; else player.facing='up';
     player.moving=true; player.animTime+=dt;
+    // slick with runoff: without up/down input the hero slowly slides back down the hill (gentle)
+    player.sliding=v.y===0;
+    const slip=player.sliding?9:0;
+    if(player.sliding) slopeDust(player, player.x+player.w/2, player.y+player.h, dt*0.5);
     player.x=clamp(player.x+v.x*player.speed*dt, VR_L+2, VR_R-2-player.w);
-    player.y=clamp(player.y+v.y*player.speed*dt, 18, VIEW_H-6-player.h);
+    player.y=clamp(player.y+(v.y*player.speed+slip)*dt, 18, VIEW_H-6-player.h);
     });
 
     const scrollSpeed=lvl.scrollSpeed*(1+Math.min(1,rainProgress)*0.25);
@@ -4299,8 +4304,10 @@
     // drains appear uphill (top of the screen) on either curb
     basinTimer-=dt;
     if(basinTimer<=0 && basins.filter(b=>b.state==='active').length<lvl.basinMax){
-      const side=Math.random()<0.5?'left':'right', w=16, h=16;
-      basins.push({x:side==='left'?VR_L:VR_R-w, y:-h, w, h, side, state:'active'});
+      // late in the round a few drains (3 at most) sit on the center line, between the two lanes of traffic
+      const side=(rainProgress>=0.6 && midDrains<3 && Math.random()<0.45)?'mid':Math.random()<0.5?'left':'right', w=16, h=16;
+      if(side==='mid') midDrains++;
+      basins.push({x:side==='left'?VR_L:side==='right'?VR_R-w:Math.round(VR_MID-w/2), y:-h, w, h, side, state:'active'});
       basinTimer=lvl.basinSpawnInterval*(0.85+Math.random()*0.3);
     }
     for(let i=basins.length-1;i>=0;i--){
