@@ -180,6 +180,10 @@
   .attract-wrap{ position:relative; flex:1; width:100%; display:flex; align-items:flex-start; justify-content:center; }
   .attract{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:calc(var(--u)*6); opacity:0; transition:opacity .4s; }
   .attract.on{ opacity:1; }
+  .attract[data-panel="demo"]{ justify-content:center; }
+  .demo-wrap{ position:relative; width:calc(var(--u)*208); border:calc(var(--u)*2) solid var(--hazard); box-shadow:0 0 0 calc(var(--u)*1) var(--ink), calc(var(--u)*3) calc(var(--u)*3) 0 rgba(0,0,0,.6); line-height:0; }
+  .demo-wrap canvas{ position:static; width:100%; height:auto; aspect-ratio:192/108; }
+  .demo-tag{ position:absolute; left:calc(var(--u)*4); top:calc(var(--u)*4); line-height:1; font-size:calc(var(--u)*6); color:var(--ink); background:var(--hazard); padding:calc(var(--u)*1.5) calc(var(--u)*3); }
   .attract[data-panel="logo"]{ justify-content:flex-start; padding-top:0; }
   .attract[data-panel="logo"] .logo{ font-size:calc(var(--u)*24); margin-top:0; }   /* logo sits in the open stormy sky, above both characters */
   .logo{
@@ -236,6 +240,7 @@
   .end-sub{ position:absolute; top:calc(var(--u)*38); left:0; right:0; text-align:center; font-size:calc(var(--u)*7); color:#fff3c4; text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); animation:endIn .6s 1.1s both; }
   .end-press{ position:absolute; bottom:calc(var(--u)*8); left:0; right:0; text-align:center; font-size:calc(var(--u)*8); color:#fff; text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); }
   /* booth only: QR on the results screen so players can keep playing at home */
+  .prize-line{ font-size:calc(var(--u)*6); color:var(--ink); background:var(--hazard); padding:calc(var(--u)*2) calc(var(--u)*5); box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #8a2a08; }
   .home-qr{ display:none; align-items:center; gap:calc(var(--u)*5); text-align:left; }
   body.conf .home-qr{ display:flex; }
   .home-qr img{ width:calc(var(--u)*34); height:calc(var(--u)*34); image-rendering:pixelated; border:calc(var(--u)*1.5) solid var(--hazard); }
@@ -512,9 +517,13 @@
       <div class="attract on" data-panel="logo">
         <h1 class="logo"><span>EROSION</span><span>HERO</span></h1>
       </div>
+      <div class="attract" data-panel="demo">
+        <div class="demo-wrap"><canvas id="attractDemo" width="192" height="108"></canvas><div class="demo-tag">DEMO</div></div>
+      </div>
       <div class="attract" data-panel="scores">
         <div class="panel hazard">
           <h2>TOP CREWS</h2>
+          <div class="prize-line" data-prize></div>
           <ol class="lb" id="attractScores"></ol>
         </div>
       </div>
@@ -678,6 +687,7 @@
     <div class="panel hazard">
       <h2>TOP CREWS</h2>
       <div class="board-mode" id="boardMode"></div>
+      <div class="prize-line" data-prize></div>
       <ol class="lb" id="boardList"></ol>
       <div class="menu row">
         <button class="btn" data-act="again" id="boardAgainBtn">PLAY AGAIN</button>
@@ -767,6 +777,7 @@
         <div class="admin-row"><span>SOUND FX</span><button class="btn" data-act="toggle" data-key="sfx"></button></div>
         <div class="admin-row"><span>IDLE RESET</span><button class="btn" data-act="toggle" data-key="idleReset"></button></div>
         <div class="admin-row"><span>DISPLAY</span><button class="btn" data-act="fullscreen">FULLSCREEN</button></div>
+        <div class="admin-row"><span>PRIZE BANNER</span><button class="btn" data-act="prizeEdit" id="prizeBtn">EDIT</button></div>
         <div class="admin-row"><span>OPERATOR PIN</span><button class="btn" data-act="pinChange">CHANGE</button></div>
         <div class="admin-row"><span>LEADERBOARD</span><button class="btn" data-act="editBoard">EDIT</button></div>
         <div class="admin-row"><span>CONFERENCE LEADS (<b id="leadCount">0</b>)</span>
@@ -891,7 +902,7 @@
   //  SETTINGS (operator menu, persisted on this device)
   // =====================================================================
   const SETTINGS_KEY='erosionHeroSettings_v1';
-  const settings=Object.assign({music:true, sfx:true, idleReset:true, mode:'public', secretHeroes:true, pin:'123', leadsExportedAt:null, padA:null, padB:null}, (()=>{
+  const settings=Object.assign({prize:'', music:true, sfx:true, idleReset:true, mode:'public', secretHeroes:true, pin:'123', leadsExportedAt:null, padA:null, padB:null}, (()=>{
     try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); }catch(e){ return {}; }
   })());
   function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }catch(e){} }
@@ -915,6 +926,8 @@
     const on=!soundOn(); settings.music=on; settings.sfx=on; saveSettings(); applySettings(); if(on){ Snd.unlock(); sfx.select(); } }
   function applySettings(){
     document.body.classList.toggle('conf', settings.mode==='show');
+    document.querySelectorAll('[data-prize]').forEach(el=>{ el.textContent=settings.prize||''; el.style.display=settings.prize?'':'none'; });
+    if($('prizeBtn')) $('prizeBtn').textContent=settings.prize?'EDIT':'ADD';
     Snd.setVolumes();
     const heard=soundOn() && Snd.running;
     $('pauseSoundBtn').textContent='SOUND: '+(heard?'ON':'OFF');
@@ -3073,6 +3086,8 @@
       case 'toggle': settings[el.dataset.key]=!settings[el.dataset.key]; saveSettings(); applySettings(); break;
       case 'mode': settings.mode=settings.mode==='show'?'public':'show'; saveSettings(); applySettings(); refreshTitleScores(); break;
       case 'pinChange': openPin('set'); break;
+      case 'prizeEdit': { const v=prompt('Prize banner text (shown on the leaderboard). Leave empty to hide it.', settings.prize||'');
+        if(v!==null){ settings.prize=v.trim().toUpperCase().slice(0,40); saveSettings(); applySettings(); } break; }
       case 'padSetup': openPadSetup(); break;
       case 'fullscreen': toggleFullscreen(); break;
       case 'export': exportCsv(); break;
@@ -3617,8 +3632,66 @@
   }
   function updateAttract(dt){
     attractT+=dt;
-    const dur=attractIdx===0?7:5.5;
-    if(attractT>dur){ attractT=0; attractIdx=(attractIdx+1)%3; setAttract(attractIdx); if(attractIdx===1) refreshTitleScores(); }
+    const dur=[7,12,5.5,5.5][attractIdx];
+    if(attractIdx===1) drawAttractDemo(attractT);
+    if(attractT>dur){ attractT=0; attractIdx=(attractIdx+1)%4; setAttract(attractIdx); if(attractIdx===2) refreshTitleScores(); }
+  }
+  // Attract demo: a scripted little run on a lawn. Daryl walks to each eroding patch and blankets it,
+  // the Inspector patrols the bottom with his flashlight cone and a one-liner.
+  let attractCtx=null;
+  function drawAttractDemo(t){
+    const cv=$('attractDemo'); if(!cv) return;
+    const c=attractCtx||(attractCtx=cv.getContext('2d')); c.imageSmoothingEnabled=false;
+    const W=192, H=108, hero=CREW[0];
+    c.fillStyle='#4c7a3a'; c.fillRect(0,0,W,H);
+    for(let y=0;y<H;y+=16){ if((y/16)%2){ c.fillStyle='rgba(255,255,255,.05)'; c.fillRect(0,y,W,16); } }
+    c.fillStyle='#3f6530'; for(let y=3;y<H;y+=7) for(let x=(y*5)%11;x<W;x+=13) c.fillRect(x,y,1,2);
+    const P=[[24,30],[120,18],[86,62]], SEG=3.4, LAYT=1.3;
+    const cyc=t%(P.length*SEG), cur=Math.floor(cyc/SEG), u=cyc-cur*SEG;
+    // patches: eroding until covered this loop
+    P.forEach(([x,y],i)=>{
+      const done=i<cur || (i===cur && u>=SEG-0.5);
+      const prog=i===cur && u>SEG-0.5-LAYT ? Math.min(1,(u-(SEG-0.5-LAYT))/LAYT) : (done?1:0);
+      for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) c.drawImage(IMAGES.eroding,x+k*16,y,16,16);
+      if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(x,y,32*prog,16); c.clip(); for(let k=0;k<2;k++) c.drawImage(IMAGES.blanket,x+k*16,y,16,16); c.restore(); }
+      if(!done && prog===0){ c.strokeStyle=Math.floor(t*6)%2?'#ff3a1a':'#ffb030'; c.lineWidth=1; c.strokeRect(x+0.5,y+0.5,31,15); }
+    });
+    // Inspector: patrols left-right along the bottom
+    const ix=20+((Math.sin(t*0.55)+1)/2)*150, iy=100, dirR=Math.cos(t*0.55)>0;
+    c.fillStyle='rgba(255,220,80,.18)'; c.beginPath(); c.moveTo(ix,iy-12); c.lineTo(ix+(dirR?46:-46),iy-34); c.lineTo(ix+(dirR?46:-46),iy+4); c.fill();
+    const f=WALK.inspSide[Math.floor(t*8)%WALK.inspSide.length];
+    if(f){ if(!dirR){ c.save(); c.scale(-1,1); c.drawImage(f,-(ix+7),iy-24,14,24); c.restore(); } else c.drawImage(f,ix-7,iy-24,14,24); }
+    // hero: walk from the previous patch to the left edge of this one, then lay rightward
+    const [tx,ty]=P[cur], [fx,fy]=P[(cur+P.length-1)%P.length];
+    const from=[fx+36,fy+16], to=[tx+2,ty+16];
+    const walkT=SEG-0.5-LAYT, q=Math.min(1,u/walkT);
+    if(u<walkT){
+      const hx=from[0]+(to[0]-from[0])*q, hy=from[1]+(to[1]-from[1])*q, left=to[0]<from[0];
+      const set=Math.abs(to[0]-from[0])>Math.abs(to[1]-from[1])?hero.side:(to[1]>from[1]?hero.down:hero.up);
+      const img=set.walk[Math.floor(t*8)%set.walk.length];
+      c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(hx,hy-1,5,2,0,0,Math.PI*2); c.fill();
+      if(left&&set===hero.side){ c.save(); c.scale(-1,1); c.drawImage(img,-(hx+HERO_W/2),hy-HERO_H,HERO_W,HERO_H); c.restore(); } else c.drawImage(img,hx-HERO_W/2,hy-HERO_H,HERO_W,HERO_H);
+    } else if(u<SEG-0.5){
+      const d=hero.lay.right, prog=(u-walkT)/LAYT;
+      c.drawImage(d.img, tx+Math.round(32*prog)+4-d.w, ty+16-d.h, d.w, d.h);
+    } else {
+      c.drawImage(hero.down.idle, tx+30-HERO_W/2, ty+16-HERO_H, HERO_W, HERO_H);
+      c.font='8px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
+      c.fillStyle='#0d0b08'; c.fillText('+50',tx+17,ty-3-(u-(SEG-0.5))*14); c.fillStyle='#ffd84a'; c.fillText('+50',tx+16,ty-4-(u-(SEG-0.5))*14);
+    }
+    // the Inspector chimes in now and then
+    const lines=INSP_LINES.idle, li=Math.floor(t/4)%lines.length;
+    if((t%4)<2.2){
+      c.font='7px '+FONT; c.textBaseline='middle'; c.textAlign='left';
+      const say=lines[li], tw=Math.ceil(c.measureText(say).width), w=tw+8, h=13;
+      const bx=Math.max(2,Math.min(W-2-w,Math.round(ix-w/2))), by=iy-44;
+      c.fillStyle='#0d0b08'; c.fillRect(bx-1,by-1,w+2,h+2); c.fillStyle='#fff3c4'; c.fillRect(bx,by,w,h);
+      const tx2=Math.max(bx+3,Math.min(bx+w-5,Math.round(ix))); c.fillStyle='#0d0b08'; c.fillRect(tx2-1,by+h+1,4,2); c.fillStyle='#fff3c4'; c.fillRect(tx2,by+h,2,2);
+      c.fillStyle='#0d0b08'; c.fillText(say,bx+4,by+7);
+    }
+    // rain
+    c.fillStyle='rgba(180,210,255,.35)'; for(let i=0;i<40;i++){ const rx=(i*53+t*30)%W, ry=(i*37+t*140)%H; c.fillRect(rx,ry,1,3); }
+    c.textAlign='left'; c.textBaseline='alphabetic';
   }
 
   // =====================================================================
@@ -4209,14 +4282,15 @@
   function drawInspector(){
     drawWalker('inspDown','inspUp','inspSide', inspectorFacing(), inspector.animTime, true, inspector.x, inspector.y+6, 14, 24);
     if(inspector.sayT>0 && inspector.say){   // speech bubble (replaces the ! while he talks)
-      ctx.font='6px '+FONT; const tw=Math.ceil(ctx.measureText(inspector.say).width);
-      const w=tw+8, h=12, cx=Math.round(inspector.x);
+      ctx.font='7px '+FONT; ctx.textBaseline='middle'; ctx.textAlign='left';
+      const tw=Math.ceil(ctx.measureText(inspector.say).width);
+      const w=tw+8, h=13, cx=Math.round(inspector.x);
       const bx=clamp(cx-Math.round(w/2), 2, VIEW_W-2-w), by=Math.max(18, Math.round(inspector.y-42));
       ctx.fillStyle='#0d0b08'; ctx.fillRect(bx-1,by-1,w+2,h+2);
       ctx.fillStyle='#fff3c4'; ctx.fillRect(bx,by,w,h);
       const tx=clamp(cx,bx+3,bx+w-5); ctx.fillStyle='#0d0b08'; ctx.fillRect(tx-1,by+h+1,4,2); ctx.fillRect(tx,by+h+3,2,2);
       ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by+h,2,2);
-      ctx.fillStyle='#0d0b08'; ctx.textAlign='left'; ctx.fillText(inspector.say, bx+4, by+9);
+      ctx.fillStyle='#0d0b08'; ctx.fillText(inspector.say, bx+4, by+Math.round(h/2)+1); ctx.textBaseline='top';
     } else if(inspector.seenTimer>0){
       // alert bubble
       const bx=Math.round(inspector.x-4), by=Math.round(inspector.y-30+Math.sin(gameTime*20));
