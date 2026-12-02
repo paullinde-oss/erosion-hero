@@ -2831,7 +2831,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
         const q=k/0.4; hero(q<0.75?8+q/0.75*(px+8):px+16, py, q<0.75?'right':'down', q<0.75);
         if(q>0.75){ c.fillStyle='#fff3c4'; const ay=py+4+Math.floor(t*6)%3; c.fillRect(px+15,ay,2,4); c.fillRect(px+13,ay+4,6,1); c.fillRect(px+14,ay+5,4,1); c.fillRect(px+15,ay+6,2,1); }
       } else if(p<1){   // the roll at the leading edge, the hero right behind it walking it downhill
-        const ry=py+Lh-3; c.fillStyle='#6b4a1e'; c.fillRect(px,ry,32,5); c.fillStyle='#c79a4e'; c.fillRect(px+1,ry+1,30,2);
+        const ry=py+Lh-3;
         const d=HERO.lay.down; if(d) c.drawImage(d.img, px+16-d.w/2, ry+2-d.h, d.w, d.h);
       } else hero(px+16, py+40, 'down', false);
     } else if(kind==='road' || kind==='uphill'){
@@ -4077,8 +4077,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
       let px, py;
       if(player.layDir==='slope'){       // slopes: rolled from the top edge downhill, hero behind the roll
         const L=H*p; drawBlanketRect(x,y,W,L);
-        const ry=Math.round(y+L)-3;          // the roll itself at the leading edge
-        ctx.fillStyle='#6b4a1e'; ctx.fillRect(x,ry,W,5); ctx.fillStyle='#c79a4e'; ctx.fillRect(x+1,ry+1,W-2,2); ctx.fillStyle='#e6c27a'; ctx.fillRect(x+1,ry+1,W-2,1);
+        const ry=Math.round(y+L)-3;          // leading edge: the hero's own roll (in the laying pose) sits here
         const dpose=HERO.lay.down||pose;
         px=x+W/2-dpose.w/2; py=ry+2-dpose.h;
         ctx.fillStyle='rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(px+dpose.w/2, py+dpose.h-1, dpose.w*0.4, 2, 0, 0, Math.PI*2); ctx.fill();
