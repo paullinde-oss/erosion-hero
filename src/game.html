@@ -213,7 +213,7 @@
   .howto{ display:flex; flex-direction:column; gap:calc(var(--u)*6); text-align:left; }
   .howto div{ display:flex; align-items:center; gap:calc(var(--u)*6); font-size:calc(var(--u)*6); line-height:1.7; }
   .howto b{ color:var(--hazard); font-weight:normal; }
-  .keycap{ display:inline-block; border:calc(var(--u)*1) solid var(--muted); padding:calc(var(--u)*1) calc(var(--u)*2); color:var(--paper); }
+  .keycap{ white-space:nowrap; display:inline-block; border:calc(var(--u)*1) solid var(--muted); padding:calc(var(--u)*1) calc(var(--u)*2); color:var(--paper); }
 
   /* the helmet (operator menu) can be picked with a controller: it lights up when selected */
   .test-toggle.sel{ color:var(--hazard); outline:calc(var(--u)*1) solid var(--hazard); outline-offset:calc(var(--u)*0.5); }
@@ -241,6 +241,8 @@
   .end-press{ position:absolute; bottom:calc(var(--u)*8); left:0; right:0; text-align:center; font-size:calc(var(--u)*8); color:#fff; text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); }
   /* booth only: QR on the results screen so players can keep playing at home */
   .prize-line{ font-size:calc(var(--u)*6); color:var(--ink); background:var(--hazard); padding:calc(var(--u)*2) calc(var(--u)*5); box-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #8a2a08; }
+  .thanks{ display:none; font-size:calc(var(--u)*8); color:#fff3c4; text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); }
+  body.conf .thanks{ display:block; }
   .home-qr{ display:none; align-items:center; gap:calc(var(--u)*5); text-align:left; }
   body.conf .home-qr{ display:flex; }
   .home-qr img{ width:calc(var(--u)*34); height:calc(var(--u)*34); image-rendering:pixelated; border:calc(var(--u)*1.5) solid var(--hazard); }
@@ -531,8 +533,8 @@
         <div class="panel hazard">
           <h2>HOW TO PLAY</h2>
           <div class="howto">
-            <div><span class="keycap">MOVE</span><span>Joystick / arrows</span></div>
-            <div><span class="keycap">HOLD</span><span>Action button on <b>eroding soil</b> to lay a blanket</span></div>
+            <div><span class="keycap">MOVE</span><span id="howMove">Joystick / arrows</span></div>
+            <div><span class="keycap" id="howHoldKey">HOLD</span><span id="howHold">Action button on <b>eroding soil</b> to lay a blanket</span></div>
             <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
             <div><span class="keycap">WIN</span><span>Secure all 7 sites before the storm</span></div>
           </div>
@@ -620,6 +622,7 @@
     <div class="panel hazard">
       <div class="kicker" id="resKicker">GAME OVER</div>
       <h2 id="resTitle">SITE FAILED</h2>
+      <div class="thanks">THANKS FOR PLAYING!</div>
       <div class="tally" id="resRows"></div>
       <div class="big-score"><span>FINAL SCORE</span><b id="resScore">0</b></div>
       <div class="rank-note" id="resRank"></div>
@@ -932,6 +935,10 @@
     const on=!soundOn(); settings.music=on; settings.sfx=on; saveSettings(); applySettings(); if(on){ Snd.unlock(); sfx.select(); } }
   function applySettings(){
     document.body.classList.toggle('conf', settings.mode==='show');
+    if($('howMove')){ const cf=settings.mode==='show';
+      $('howMove').textContent=cf?'D-pad':'Joystick / arrows';
+      $('howHoldKey').textContent=cf?'HOLD A':'HOLD';
+      $('howHold').innerHTML=cf?'On <b>eroding soil</b> or an <b>open drain</b>':'Action button on <b>eroding soil</b> to lay a blanket'; }
     document.querySelectorAll('[data-prize]').forEach(el=>{ el.textContent=settings.prize||''; el.style.display=settings.prize?'':'none'; });
     if($('prizeBtn')) $('prizeBtn').textContent=settings.prize?'EDIT':'ADD';
     Snd.setVolumes();
