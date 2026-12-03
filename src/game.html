@@ -2205,7 +2205,6 @@
         erosionTiles.push({col:c,row:r,w,h,state:'dormant',timer:0,warned:false});
       }
       spawnTimer=lvl.spawnInterval*0.5;
-      placeLotProps();
       player.x=lay.start[0]*TILE+3; player.y=lay.start[1]*TILE+3;
       inspector=inspectors[0]; inspectors.length=1;
       const route=patrolRoute(lay.patrol);
@@ -4119,49 +4118,6 @@
   }
   function isWater(c,r){ return r>=0&&r<ROWS&&c>=0&&c<COLS&&grid[r][c]==='~'; }
 
-  // Residential Lot set dressing (decoration only, nothing collides): mailbox, kids' toys, a hose,
-  // stepping stones, a garden gnome. Placed on open lawn tiles away from patches and water.
-  const LOT_PROPS={
-    mailbox:{pal:{k:'#0d0b08',b:'#2a4f8a',l:'#4a78c0',r:'#d1302a',p:'#7a5a32',w:'#e8e0c8'}, rows:[
-      '................','................','....kkkkkkk.....','...kbbbbbbbkr...','...kblllllbkr...','...kbbbbbbbkr...',
-      '...kbbbwbbbk....','....kkkkkkk.....','.......kpk......','.......kpk......','.......kpk......','.......kpk......',
-      '.......kpk......','......kkkkk.....','................','................']},
-    ball:{pal:{k:'#0d0b08',r:'#e8402a',w:'#fff3c4',y:'#ffd84a'}, rows:[
-      '................','................','................','................','................','................',
-      '................','......kkkk......','.....krrwrk.....','.....krwwrk.....','.....kyyyyk.....','.....krrrrk.....',
-      '......kkkk......','................','................','................']},
-    truck:{pal:{k:'#0d0b08',y:'#f2c21a',o:'#c88a10',g:'#5a5a5a',w:'#9fd0ff'}, rows:[
-      '................','................','................','................','................','................',
-      '................','..kkkkk.........','..kyyyyk.kkkk...','..kyyyyykwwyk...','..kooooooooook..','..kyyyyyyyyyyk..',
-      '...kgk....kgk...','....k......k....','................','................']},
-    hose:{pal:{k:'#0d0b08',g:'#2e9a3e',l:'#6ad06a',m:'#c0c0b0'}, rows:[
-      '................','................','................','................','................','................',
-      '.....kkkkk......','...kkgggggkk....','..kgglllllggk...','..kglkkkkklgk...','..kgglllllggkkkm','...kkgggggkkgggm',
-      '.....kkkkk..kkk.','................','................','................']},
-    stones:{pal:{k:'#3a3832',s:'#a8a294',l:'#cfc9b8'}, rows:[
-      '................','...kkkk.........','..kssllk........','..kssssk........','...kkkk.........','................',
-      '.........kkkk...','........kssllk..','........kssssk..','.........kkkk...','................','...kkkk.........',
-      '..kssllk........','..kssssk........','...kkkk.........','................']},
-    gnome:{pal:{k:'#0d0b08',r:'#d1302a',s:'#f2c8a0',w:'#fff3c4',b:'#2a4f8a',g:'#5a4a3a'}, rows:[
-      '................','.......k........','......krk.......','......krrk......','.....krrrk......','.....krrrrk.....',
-      '.....kssssk.....','....kwswswk.....','....kwwwwwk.....','....kbwwwbk.....','....kbbbbbk.....','.....kbbbk......',
-      '.....kgkgk......','.....kk.kk......','................','................']}
-  };
-  let lotProps={};
-  function placeLotProps(){
-    lotProps={};
-    const lvl=LEVELS[levelIdx]; if(!lvl || lvl.name!=='RESIDENTIAL LOT') return;
-    const free=(c,r)=>{ for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){ const ch=grid[r+dr]&&grid[r+dr][c+dc]; if(ch!=='.'&&ch!=='#') return false; } return grid[r][c]==='.'; };
-    const spots=[]; for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++) if(free(c,r)) spots.push([c,r]);
-    const names=['mailbox','ball','truck','hose','stones','gnome'];
-    // spread them out: pick spots far from props already placed
-    const used=[];
-    for(const n of names){
-      let best=null,bd=-1;
-      for(const [c,r] of spots){ const d=used.length?Math.min(...used.map(([uc,ur])=>Math.abs(uc-c)+Math.abs(ur-r))):hash2(c,r)%7; if(d>bd || (d===bd && hash2(c,r)%2)){ bd=d; best=[c,r]; } }
-      if(!best) break; used.push(best); lotProps[best[0]+','+best[1]]=n;
-    }
-  }
   function drawTiles(){
     if(!grid.length) return;
     // grass everywhere inside the fence, as one continuous texture
@@ -4181,7 +4137,6 @@
         if(h%9===0){ const fx=x+3+(h>>4)%9, fy=y+3+(h>>8)%9; ctx.fillStyle=['#fff','#f2dc9b','#f29ac8','#ffd84a'][(h>>12)%4];
           ctx.fillRect(fx,fy,1,1); ctx.fillRect(fx+2,fy+1,1,1); ctx.fillRect(fx+1,fy+2,1,1); }
         if(h%23===0){ ctx.fillStyle='#2f5a26'; ctx.fillRect(x+4,y+6,8,6); ctx.fillStyle='#3e7a32'; ctx.fillRect(x+5,y+5,6,5); ctx.fillStyle='#5aa04a'; ctx.fillRect(x+6,y+6,2,2); }  // shrub
-        else if(lotProps[c+','+r]) drawPixelSprite(LOT_PROPS[lotProps[c+','+r]].rows, LOT_PROPS[lotProps[c+','+r]].pal, x, y, 1);
       } else if(look==='hill'){
         if(h%5===0){ ctx.fillStyle='rgba(120,85,40,.45)'; ctx.fillRect(x+(h>>4)%10,y+(h>>8)%10,5,3); }   // bare dirt scuffs
         if(h%11===0){ const rx=x+2+(h>>3)%10, ry=y+3+(h>>9)%9; ctx.fillStyle='#5e5a52'; ctx.fillRect(rx,ry,4,3); ctx.fillStyle='#8a857a'; ctx.fillRect(rx,ry,3,1); }  // rocks
