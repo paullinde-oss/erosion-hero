@@ -181,7 +181,7 @@
   .attract{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:calc(var(--u)*6); opacity:0; transition:opacity .4s; }
   .attract.on{ opacity:1; }
   .attract[data-panel="demo"]{ justify-content:center; }
-  .demo-wrap{ position:relative; width:calc(var(--u)*208); border:calc(var(--u)*2) solid var(--hazard); box-shadow:0 0 0 calc(var(--u)*1) var(--ink), calc(var(--u)*3) calc(var(--u)*3) 0 rgba(0,0,0,.6); line-height:0; }
+  .demo-wrap{ position:relative; width:calc(var(--u)*192); border:calc(var(--u)*2) solid var(--hazard); box-shadow:0 0 0 calc(var(--u)*1) var(--ink), calc(var(--u)*3) calc(var(--u)*3) 0 rgba(0,0,0,.6); line-height:0; }
   .demo-wrap canvas{ position:static; width:100%; height:auto; aspect-ratio:192/108; }
   .demo-tag{ position:absolute; left:calc(var(--u)*4); top:calc(var(--u)*4); line-height:1; font-size:calc(var(--u)*6); color:var(--ink); background:var(--hazard); padding:calc(var(--u)*1.5) calc(var(--u)*3); }
   .attract[data-panel="logo"]{ justify-content:flex-start; padding-top:0; }
@@ -830,6 +830,12 @@
 
   const canvas=document.getElementById('game');
   const ctx=canvas.getContext('2d');
+  // Demo canvases (title cards, how-to-play, attract) draw in logical pixels like the game but render at the
+  // game's 2x, so sprites keep their full detail instead of being squashed to half size and looking soft.
+  function crispCtx(cv){
+    if(!cv._crisp){ cv._lw=cv.width; cv._lh=cv.height; cv.width=cv._lw*2; cv.height=cv._lh*2; cv._crisp=true; }
+    const c=cv.getContext('2d'); c.setTransform(2,0,0,2,0,0); c.imageSmoothingEnabled=false; return c;
+  }
   ctx.imageSmoothingEnabled=false;
   const $=id=>document.getElementById(id);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -2442,7 +2448,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
       <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>`+
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
     $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'TAP TO START':'PRESS SPACE TO START';
-    demoCtx=$('ctrlDemo').getContext('2d'); demoCtx.imageSmoothingEnabled=false;
+    demoCtx=crispCtx($('ctrlDemo'));
     state='CONTROLS'; ctrlT=0; show('ctrlScreen');
   }
   function lightKeys(dir, act){
@@ -2794,7 +2800,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     const drives=coop && lvl.type==='curtain' ? `${driverP().i+1}P DRIVES` : '';
     $('briefGoal').textContent=drives; $('briefGoal').style.display=drives?'':'none';
     $('briefTips').innerHTML=''; $('briefTips').style.display='none';
-    briefCtx=$('briefDemo').getContext('2d'); briefCtx.imageSmoothingEnabled=false;
+    briefCtx=crispCtx($('briefDemo'));
     briefT=0; drawBriefDemo(0); $('briefBar').style.width='0%';
     state='BRIEFING';
     show('briefScreen');
@@ -3656,7 +3662,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
   let attractCtx=null;
   function drawAttractDemo(t){
     const cv=$('attractDemo'); if(!cv) return;
-    const c=attractCtx||(attractCtx=cv.getContext('2d')); c.imageSmoothingEnabled=false;
+    const c=attractCtx||(attractCtx=crispCtx(cv));
     const W=192, H=108, hero=CREW[0];
     c.fillStyle='#4c7a3a'; c.fillRect(0,0,W,H);
     for(let y=0;y<H;y+=16){ if((y/16)%2){ c.fillStyle='rgba(255,255,255,.05)'; c.fillRect(0,y,W,16); } }
