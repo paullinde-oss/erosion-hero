@@ -946,7 +946,7 @@
     for(const p of props.slice().sort((a,b)=>a.r-b.r)){
       const img=PROP_IMG[p.key]; if(!imgReady(img)) continue;
       const w=img.width/2, h=img.height/2, cx=p.c*TILE+p.w*TILE/2, by=p.r*TILE+TILE-1;
-      ctx.fillStyle='rgba(0,0,0,.28)'; ctx.fillRect(Math.round(cx-w/2+2), by-2, Math.round(w-3), 3);   // ground shadow
+      ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, by-1, w*0.36, 2, 0, 0, Math.PI*2); ctx.fill();   // soft ground shadow
       ctx.drawImage(img, Math.round(cx-w/2), Math.round(by-h), w, h);
     }
   }
@@ -1072,7 +1072,7 @@
         {icon:SPRITE_SRC.inspDown[0],   text:'Plan your route around the water and keep an eye on the Inspector.'},
         {icon:TILE_SRC.slope, text:'The long slope will drag you toward the pond.'}
       ],
-      duration:52, spawnInterval:3.4, maxActive:2, activeLifetime:10, inspectorSpeed:43,
+      duration:56, spawnInterval:3.4, maxActive:2, activeLifetime:10, inspectorSpeed:43,
       map:[
         "################",
         "#..............#",
@@ -1183,7 +1183,7 @@
       }
       if(hard){
         if(l.type==='yard'){
-          l.spawnInterval*=0.85; l.activeLifetime*=0.9; l.inspectorSpeed*=1.15; l.maxActive+=1;   // a third patch at once
+          l.spawnInterval*=0.93; l.activeLifetime*=0.96; l.inspectorSpeed*=1.08;   // a bit busier than the booth tuning
         } else if(l.type==='road' && l.dir==='up'){
           l.carSpeed*=1.18; l.obstacleIntervalMin*=0.8; l.obstacleIntervalMax*=0.8;
           l.scrollSpeed*=1.12; l.basinSpawnInterval*=0.85; l.basinMax+=1;
@@ -1196,7 +1196,7 @@
         }
       }
       if(d==='hard'){   // on top of MEDIUM
-        if(l.type==='yard'){ l.spawnInterval*=0.88; l.activeLifetime*=0.9; l.inspectorSpeed*=1.1; }
+        if(l.type==='yard'){ l.spawnInterval*=0.88; l.activeLifetime*=0.9; l.inspectorSpeed*=1.1; l.maxActive+=1; }   // HARD: a third patch at once
         else if(l.type==='road' && l.dir==='up'){ l.carSpeed*=1.1; l.obstacleIntervalMin*=0.85; l.obstacleIntervalMax*=0.85; }
         else if(l.type==='road'){ l.obstacleIntervalMin*=0.85; l.obstacleIntervalMax*=0.85; l.obstacleSpeedMult*=1.08; }
         else if(l.type==='curtain'){ if(l.current) l.current*=1.3; }
