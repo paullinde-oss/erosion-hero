@@ -536,7 +536,7 @@
             <div><span class="keycap">MOVE</span><span id="howMove">Joystick / arrows</span></div>
             <div><span class="keycap" id="howHoldKey">HOLD</span><span id="howHold">Action button on <b>bare soil</b> to lay a blanket</span></div>
             <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
-            <div><span class="keycap">WIN</span><span>Secure all 7 sites before the storm</span></div>
+            <div><span class="keycap">STORM</span><span>Blanket <b>every patch</b> before the storm hits</span></div>
           </div>
         </div>
       </div>
@@ -744,11 +744,12 @@
       <h2>HOW TO PLAY</h2>
       <div class="howto">
         <div><span class="keycap">MOVE</span><span>Joystick, D-pad or arrows</span></div>
-        <div><span class="keycap">A</span><span>HOLD on <b>bare soil</b> to lay a blanket (flashing soil first!), or on an <b>open drain</b> to protect it</span></div>
+        <div><span class="keycap">A</span><span>HOLD on <b>bare soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
+        <div><span class="keycap">STORM</span><span>Blanket <b>every patch</b> before the storm hits</span></div>
         <div><span class="keycap">16' ROLL</span><span>Grab it: your next blanket covers <b>two sections</b> at once</span></div>
         <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
         <div><span class="keycap">STEER</span><span>Trace the <b>turbidity curtain</b> plan with the boat. Closer = more points</span></div>
-        <div><span class="keycap">WIN</span><span>Secure all 7 sites before the storm</span></div>
+        <div><span class="keycap">WIN</span><span>Secure all 7 sites</span></div>
       </div>
       <div class="menu row"><button class="btn" data-act="title">MAIN MENU</button></div>
     </div>
@@ -2510,6 +2511,7 @@ SPRITE_SRC.props = {"sod": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAA
     const padTeam=coop && !conf && P.some(p=>(p.src||'').startsWith('pad'));
     $('ctrlTips').innerHTML=(coop?'':`<div><span class="keycap">MOVE</span><span>${move}</span></div>`)+`
       <div><span class="keycap">HOLD ${coop&&!conf?(padTeam?'A':'LAY'):act}</span><span>${coop&&!conf&&!padTeam?'your lay key ':''}on <b>bare soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
+      ${(LEVELS[levelIdx]||{}).type==='yard'?`<div><span class="keycap">STORM</span><span>Blanket <b>every patch</b> before the storm hits</span></div>`:''}
       <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>`+
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
     $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'TAP TO START':'PRESS SPACE TO START';
