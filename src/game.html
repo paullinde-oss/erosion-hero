@@ -3247,6 +3247,7 @@
         o.has16=true;
         popup(roll16.x, roll16.y-18, "16' ROLL!", '#7fe0ff');
         showBanner("16' ROLL!\nCOVERS 2 AT ONCE",'good',1.3);
+        { const ni=nearestInsp(roll16.x,roll16.y); if(ni && Math.random()<0.5) inspSay(ni,'roll'); }
         sfx.select();
         roll16=null;
         break;
@@ -3258,7 +3259,7 @@
   function drawRoll16(c, x, y, sc, label, t){
     c.save(); c.translate(x,y); c.scale(sc,sc);
     c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,11,2.2,0,0,Math.PI*2); c.fill();
-    if(imgReady(IMAGES.roll16)) c.drawImage(IMAGES.roll16,-13,-11,26,11);
+    if(imgReady(IMAGES.roll16)) c.drawImage(IMAGES.roll16,-13,-12,26,12);
     else {
       c.fillStyle='#0d0b08'; c.fillRect(-11,-10,19,9);                     // outline
       c.fillStyle='#c9a052'; c.fillRect(-10,-9,17,7);                      // straw body
@@ -3320,17 +3321,21 @@
 
   // ---- the Inspector talks: short one-liners in a speech bubble (a few words, easy to read mid-game) ----
   const INSP_LINES={
-    idle:['I SEE MUD!','WHERE\'S YOUR SWPPP?','RAIN\'S COMING!','NOT ON MY WATCH!','CHECKLIST TIME!','THAT LOOKS BARE...','I LOVE A GOOD AUDIT','SILT? NOT TODAY!'],
+    idle:['I SEE MUD!','WHERE\'S YOUR SWPPP?','RAIN\'S COMING!','NOT ON MY WATCH!','CHECKLIST TIME!','THAT LOOKS BARE...','I LOVE A GOOD AUDIT','SILT? NOT TODAY!',
+          'WHAT\'S THE TENSILE\nSTRENGTH OF THE\nPRODUCT?','IS THAT ON THE\nAPPROVED PRODUCTS\nLIST?!','I\'M NOT LOVING\nYOUR STAKE PATTERN!',
+          'WHERE\'S YOUR\nINSPECTION LOG?','IS THAT\nBIODEGRADABLE?','OVERLAP THOSE\nSEAMS!','ANCHOR TRENCH\nAT THE TOP!','SHOW ME THE\nSPEC SHEET!',
+          'WHO SIGNED OFF\nON THIS?','IS THAT A\nREAL BMP?'],
     spot:['HEY! YOU!','FREEZE!','I SEE YOU!','OI!'],
     caught:['WRITE-UP!','THAT\'S A FINE!','VIOLATION!','GOTCHA!'],
     washout:['SEDIMENT! FINE!','TOO SLOW!','IT\'S IN THE CREEK!','UNACCEPTABLE!'],
-    cover:['HMPH. NOT BAD.','...FINE.','LUCKY.','I\'LL ALLOW IT.']
+    cover:['HMPH. NOT BAD.','...FINE.','LUCKY.','I\'LL ALLOW IT.','SEAMS LOOK OK.\nFOR NOW.','NICE STAKE\nPATTERN...'],
+    roll:['IS THAT A\n16\' ROLL?!','THAT BETTER BE\nAPPROVED!']
   };
   const pick=a=>a[(Math.random()*a.length)|0];
   function inspSay(ins, kind, force){
     if(!ins) return;
     if(!force && (ins.sayT>0 || (ins.quietT||0)>0)) return;
-    ins.say=pick(INSP_LINES[kind]); ins.sayT=kind==='idle'?2.2:1.7; ins.quietT=ins.sayT+(kind==='idle'?0:1.2);
+    ins.say=pick(INSP_LINES[kind]); ins.sayT=(kind==='idle'?2.2:1.7)+(ins.say.split('\n').length-1)*0.9; ins.quietT=ins.sayT+(kind==='idle'?0:1.2);
   }
   function nearestInsp(x,y){ let best=null,bd=1e9; for(const i of inspectors){ const d=Math.hypot(i.x-x,i.y-y); if(d<bd){bd=d;best=i;} } return best; }
   function updateInspector(dt){
@@ -4411,14 +4416,17 @@
     drawWalker('inspDown','inspUp','inspSide', inspectorFacing(), inspector.animTime, true, inspector.x, inspector.y+6, 14, 24);
     if(inspector.sayT>0 && inspector.say){   // speech bubble (replaces the ! while he talks)
       ctx.font='7px '+FONT; ctx.textBaseline='middle'; ctx.textAlign='left';
-      const tw=Math.ceil(ctx.measureText(inspector.say).width);
-      const w=tw+8, h=13, cx=Math.round(inspector.x);
-      const bx=clamp(cx-Math.round(w/2), 2, VIEW_W-2-w), by=Math.max(18, Math.round(inspector.y-42));
+      const lines=inspector.say.split('\n');   // longer lines are written over 2-3 rows
+      const tw=Math.ceil(Math.max(...lines.map(l=>ctx.measureText(l).width)));
+      const w=tw+8, h=4+9*lines.length, cx=Math.round(inspector.x);
+      const bx=clamp(cx-Math.round(w/2), 2, VIEW_W-2-w), up=Math.round(inspector.y-29-h)>=2;   // no room above him (top of the site): below him instead
+      const by=up?Math.round(inspector.y-29-h):Math.round(inspector.y+10);
       ctx.fillStyle='#0d0b08'; ctx.fillRect(bx-1,by-1,w+2,h+2);
       ctx.fillStyle='#fff3c4'; ctx.fillRect(bx,by,w,h);
-      const tx=clamp(cx,bx+3,bx+w-5); ctx.fillStyle='#0d0b08'; ctx.fillRect(tx-1,by+h+1,4,2); ctx.fillRect(tx,by+h+3,2,2);
-      ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by+h,2,2);
-      ctx.fillStyle='#0d0b08'; ctx.fillText(inspector.say, bx+4, by+Math.round(h/2)+1); ctx.textBaseline='top';
+      const tx=clamp(cx,bx+3,bx+w-5); ctx.fillStyle='#0d0b08';
+      if(up){ ctx.fillRect(tx-1,by+h+1,4,2); ctx.fillRect(tx,by+h+3,2,2); ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by+h,2,2); }
+      else { ctx.fillRect(tx-1,by-3,4,2); ctx.fillRect(tx,by-5,2,2); ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by-2,2,2); }
+      ctx.fillStyle='#0d0b08'; lines.forEach((l,i)=>ctx.fillText(l, bx+4, by+7+i*9)); ctx.textBaseline='top';
     } else if(inspector.seenTimer>0){
       // alert bubble
       const bx=Math.round(inspector.x-4), by=Math.round(inspector.y-30+Math.sin(gameTime*20));
@@ -5158,6 +5166,7 @@
     get units(){ return erosionTiles.filter(t=>t.state==='active').map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,timer:t.timer})); },
     get grid(){ return grid; },
     get siteHits(){ return siteStats.hits; }, get siteStats(){ return siteStats; },
+    say(t){ inspector.say=t; inspector.sayT=3; },
     get roll16(){ return roll16; }, get has16(){ return heroObjs().map(o=>!!o.has16); }, give16(){ player.has16=true; },
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
