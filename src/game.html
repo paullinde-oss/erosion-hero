@@ -4510,8 +4510,6 @@
     for(const ins of inspectors) items.push({b:ins.y+6, insp:ins});
     items.sort((a,b)=>a.b-b.b);
     for(const it of items){ if(it.insp){ const sv=inspector; inspector=it.insp; drawInspector(); inspector=sv; } else drawHeroP(it.p); }
-    for(const o of heroObjs()) if(o.has16 && !o.laying && !(coop && P.find(p=>p.o===o && p.out)))   // carrying a 16' roll: shown over the hero's head
-      drawRoll16(ctx, o.x+o.w/2, o.y+o.h-HERO_H-2+Math.round(Math.sin(gameTime*6)), 0.6, false);
   }
 
   function drawRoad(){
@@ -5089,13 +5087,15 @@
     // progress meter: storm ETA / shift progress / distance to shore
     const icon=ICONS[lvl.type];
     drawPixelSprite(icon.rows, icon.pal, 70, lvl.type==='road'?5:4, 1);
-    const nH=maxLives(), bx=82, bw=58-(nH-MAX_LIVES)*12, by=5, bh=6;
+    const nH=maxLives(), bx=82, bw=(lvl.type==='yard'?46:58)-(nH-MAX_LIVES)*12, by=5, bh=6;
     ctx.fillStyle='#3a2f22'; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
     ctx.fillStyle='#000'; ctx.fillRect(bx,by,bw,bh);
     const p=clamp(rainProgress,0,1);
     const fillCol=lvl.type==='yard' ? (p>0.8 && Math.floor(gameTime*6)%2 ? '#9fd0ff' : '#4aa3df') : lvl.type==='road' ? '#e8b923' : '#5ac24a';
     ctx.fillStyle=fillCol; ctx.fillRect(bx,by,Math.round(bw*p),bh);
     ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(bx,by,Math.round(bw*p),1);
+    // holding a 16' roll: small roll icon in the top bar, next to the storm meter
+    if(lvl.type==='yard' && heroObjs().some(o=>o.has16)) drawRoll16(ctx, bx+bw+8, 11+(Math.floor(gameTime*3)%2?0:-1), 0.45, false);
     // score
     text(String(Math.round(displayScore)).padStart(6,'0'), 198-(nH-MAX_LIVES)*12, 4, {align:'right', outline:false, color:'#fff3c4'});
     // hearts
