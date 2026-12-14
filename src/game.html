@@ -4339,14 +4339,9 @@
     }
   }
 
+  // one continuous texture (lined up with the grid), so neighbouring blankets read as one clean surface
   function drawBlanketRect(x,y,w,h){
     fillTex('blanket',GROUND_SCALE,x,y,w,h,'#a9823b');
-    // edge of the roll, and staples along it
-    ctx.fillStyle='rgba(94,54,34,.85)';
-    ctx.fillRect(x,y,w,1); ctx.fillRect(x,y+h-1,w,1); ctx.fillRect(x,y,1,h); ctx.fillRect(x+w-1,y,1,h);
-    ctx.fillStyle='#b9b5aa';
-    for(let yy=y+3; yy<y+h-2; yy+=6){ ctx.fillRect(x+1,yy,1,2); ctx.fillRect(x+w-2,yy,1,2); }
-    for(let xx=x+3; xx<x+w-2; xx+=6){ ctx.fillRect(xx,y+1,2,1); ctx.fillRect(xx,y+h-2,2,1); }
   }
   function drawErosion(){
     const lvl=LEVELS[levelIdx];
