@@ -901,6 +901,54 @@
 
   // Repeating textures, sampled in world space so a multi-tile patch reads as one surface.
   const patternCache={};
+  // one 16x16 tile cut out of the eroding texture (96x72 repeat drawn at half size), lined up with the grid
+  const eroPats=new WeakMap();
+  function eroTile(c,x,y){
+    const img=IMAGES.eroding; if(!imgReady(img)) return;
+    let pat=eroPats.get(c); if(!pat){ pat=c.createPattern(img,'repeat'); pat.setTransform(new DOMMatrix([0.5,0,0,0.5,0,0])); eroPats.set(c,pat); }
+    c.save(); c.fillStyle=pat; c.fillRect(x,y,16,16); c.restore();
+  }
+  // Yard props (Gemini art): solid decorations, a few per site, placed so every spot stays reachable
+  const PROP_IMG={}; Object.keys(SPRITE_SRC.props||{}).forEach(k=>{ PROP_IMG[k]=mkImg(SPRITE_SRC.props[k]); });
+  const PROP_SETS={lot:['mailbox','flowerbed','wagon','sod'], hill:['boulder','stump','stake','pallet'], pond:['cattails','rocks','cattails','pallet']};
+  const PROP_W={flowerbed:2};
+  let props=[];
+  function siteLook(){ const n=(LEVELS[levelIdx]||{}).name; return n==='HILLSIDE GRADING'?'hill':n==='DETENTION POND'?'pond':'lot'; }
+  function placeProps(start, patrol){
+    props=[];
+    if(window.__noProps) return;
+    const keys=PROP_SETS[siteLook()].slice().sort(()=>Math.random()-0.5);
+    const g=(c,r)=>r>=0&&r<ROWS&&c>=0&&c<COLS?grid[r][c]:'#';
+    const reach=()=>{ const seen=new Set([start[0]+','+start[1]]), q=[start]; let n=0;
+      while(q.length){ const [c,r]=q.shift(); n++;
+        for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){ const k=(c+dc)+','+(r+dr); if(!seen.has(k)&&!isSolid(g(c+dc,r+dr))){ seen.add(k); q.push([c+dc,r+dr]); } } }
+      return n; };
+    let open=0; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(!isSolid(grid[r][c])) open++;
+    const ok=(c,r)=>{ if(g(c,r)!=='.') return false;
+      for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){ const ch=g(c+dc,r+dr); if(ch==='D'||ch==='S'||ch==='~'||ch==='P') return false; }
+      if(Math.abs(c-start[0])+Math.abs(r-start[1])<3) return false;
+      return !patrol.some(([pc,pr])=>Math.abs(pc-c)+Math.abs(pr-r)<1); };
+    const cells=[]; for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++) cells.push([c,r]);
+    cells.sort(()=>Math.random()-0.5);
+    for(const key of keys.slice(0,3)){
+      const w=PROP_W[key]||1;
+      for(const [c,r] of cells){
+        let fit=true; for(let i=0;i<w;i++) if(!ok(c+i,r)) fit=false;
+        if(!fit) continue;
+        for(let i=0;i<w;i++) grid[r][c+i]='P';
+        if(reach()!==open-props.reduce((a,p)=>a+p.w,0)-w){ for(let i=0;i<w;i++) grid[r][c+i]='.'; continue; }
+        props.push({c,r,w,key}); break;
+      }
+    }
+  }
+  function drawProps(){
+    for(const p of props.slice().sort((a,b)=>a.r-b.r)){
+      const img=PROP_IMG[p.key]; if(!imgReady(img)) continue;
+      const w=img.width/2, h=img.height/2, cx=p.c*TILE+p.w*TILE/2, by=p.r*TILE+TILE-1;
+      ctx.fillStyle='rgba(0,0,0,.28)'; ctx.fillRect(Math.round(cx-w/2+2), by-2, Math.round(w-3), 3);   // ground shadow
+      ctx.drawImage(img, Math.round(cx-w/2), Math.round(by-h), w, h);
+    }
+  }
   function texture(key, scale){
     const id=key+'@'+scale;
     if(patternCache[id]) return patternCache[id];
@@ -1930,7 +1978,7 @@
     if(row<0||row>=ROWS||col<0||col>=COLS) return '#';
     return grid[row][col];
   }
-  function isSolid(ch){ return ch==='#'||ch==='~'; }
+  function isSolid(ch){ return ch==='#'||ch==='~'||ch==='P'; }
   // Curtain sites use two axes: "a" runs along the plan (anchor to anchor) and "c" runs out from the
   // shore. LAKESHORE runs down the screen from a shore on the left; RIVERBANK runs left to right
   // from a bank along the top.
@@ -2213,6 +2261,7 @@
       spawnTimer=lvl.spawnInterval*0.5;
       player.x=lay.start[0]*TILE+3; player.y=lay.start[1]*TILE+3;
       inspector=inspectors[0]; inspectors.length=1;
+      placeProps(lay.start, lay.patrol);
       const route=patrolRoute(lay.patrol);
       const setInsp=(ins, path)=>{
         ins.path=path; ins.x=path[0].x; ins.y=path[0].y;
@@ -2462,7 +2511,7 @@
     c.fillStyle='#4c7a3a'; c.fillRect(0,0,W,Hh);
     c.fillStyle='#3f6530'; for(let y=2;y<Hh;y+=6) for(let x=(y*7)%9;x<W;x+=11) c.fillRect(x,y,1,2);
     const px=78, py=46;   // patch: 2 tiles (blanket covers both)
-    for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) c.drawImage(IMAGES.eroding, px+k*16, py, 16, 16);
+    for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) eroTile(c,px+k*16,py);
     const prog=ph<2.2?0:ph<4?(ph-2.2)/1.8:1;
     if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32*prog,16); c.clip(); for(let k=0;k<2;k++) c.drawImage(IMAGES.blanket, px+k*16, py, 16, 16); c.restore(); }
     // Inspector patrol + cone
@@ -2820,7 +2869,7 @@
       if(dir==='left'){ c.save(); c.scale(-1,1); c.drawImage(img,-(x+HERO_W/2),y-HERO_H,HERO_W,HERO_H); c.restore(); }
       else c.drawImage(img,x-HERO_W/2,y-HERO_H,HERO_W,HERO_H); };
     const grass=()=>{ c.fillStyle='#4c7a3a'; c.fillRect(0,0,W,H); c.fillStyle='#3f6530'; for(let y=2;y<H;y+=6) for(let x=(y*7)%9;x<W;x+=11) c.fillRect(x,y,1,2); };
-    const lay=(px,py,p)=>{ for(let i=0;i<2;i++) if(imgReady(IMAGES.eroding)) c.drawImage(IMAGES.eroding,px+i*16,py,16,16);
+    const lay=(px,py,p)=>{ for(let i=0;i<2;i++) if(imgReady(IMAGES.eroding)) eroTile(c,px+i*16,py);
       if(p>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32*p,16); c.clip(); for(let i=0;i<2;i++) c.drawImage(IMAGES.blanket,px+i*16,py,16,16); c.restore(); } };
     const insp=(x,y,dirR)=>{ c.fillStyle='rgba(255,90,58,.22)'; c.beginPath(); c.moveTo(x,y-8); c.lineTo(x+(dirR?30:-30),y-18); c.lineTo(x+(dirR?30:-30),y+2); c.fill();
       const f=WALK.inspSide[Math.floor(t*8)%WALK.inspSide.length]; if(!f) return;
@@ -2875,7 +2924,7 @@
       for(let x=8;x<W;x+=32){ const y=18+((t*24+x)%26); c.fillRect(x,y,1,1); c.fillRect(x+1,y+1,1,1); c.fillRect(x+2,y+2,1,1); c.fillRect(x+3,y+1,1,1); c.fillRect(x+4,y,1,1); }
       // a slope patch is blanketed from the TOP down: walk to the top edge, then unroll it downhill
       const px=56, py=16;
-      for(let i=0;i<2;i++) for(let j=0;j<2;j++) if(imgReady(IMAGES.eroding)) c.drawImage(IMAGES.eroding,px+i*16,py+j*16,16,16);
+      for(let i=0;i<2;i++) for(let j=0;j<2;j++) if(imgReady(IMAGES.eroding)) eroTile(c,px+i*16,py+j*16);
       const p=k<0.4?0:k<0.88?(k-0.4)/0.48:1, Lh=Math.round(32*p);
       if(p>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32,Lh); c.clip(); for(let i=0;i<2;i++) for(let j=0;j<2;j++) c.drawImage(IMAGES.blanket,px+i*16,py+j*16,16,16); c.restore(); }
       if(k<0.4){   // along the top of the hill to the patch, then face downhill
@@ -3783,7 +3832,7 @@
     P.forEach(([x,y],i)=>{
       const done=i<cur || (i===cur && u>=SEG-0.5);
       const prog=i===cur && u>SEG-0.5-LAYT ? Math.min(1,(u-(SEG-0.5-LAYT))/LAYT) : (done?1:0);
-      for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) c.drawImage(IMAGES.eroding,x+k*16,y,16,16);
+      for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) eroTile(c,x+k*16,y);
       if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(x,y,32*prog,16); c.clip(); for(let k=0;k<2;k++) c.drawImage(IMAGES.blanket,x+k*16,y,16,16); c.restore(); }
       if(!done && prog===0){ c.strokeStyle=Math.floor(t*6)%2?'#ff3a1a':'#ffb030'; c.lineWidth=1; c.strokeRect(x+0.5,y+0.5,31,15); }
     });
@@ -4218,14 +4267,11 @@
 
   function drawWater(c,r){
     const x=c*TILE, y=r*TILE;
-    ctx.fillStyle='#2f5f78'; ctx.fillRect(x,y,TILE,TILE);
+    fillTex('water',0.5,x,y,TILE,TILE,'#2f5f78');
     // depth: darker toward the middle of the pond
     const inner=isWater(c-1,r)&&isWater(c+1,r)&&isWater(c,r-1)&&isWater(c,r+1);
     if(inner){ ctx.fillStyle='rgba(15,40,58,.35)'; ctx.fillRect(x,y,TILE,TILE); }
-    // sediment swirl
     const h=hash2(c,r);
-    ctx.fillStyle='rgba(138,106,74,.28)';
-    ctx.fillRect(x+(h%9), y+((h>>4)%9), 6, 3);
     // drifting ripples
     ctx.fillStyle='rgba(170,215,235,.55)';
     for(let k=0;k<2;k++){
@@ -4239,13 +4285,13 @@
   function drawTiles(){
     if(!grid.length) return;
     // grass everywhere inside the fence, as one continuous texture
-    fillTex('grass',0.25,0,0,VIEW_W,VIEW_H,'#4c7a3a');
+    fillTex(IMAGES.yardGrass?'yardGrass':'grass',IMAGES.yardGrass?0.5:0.25,0,0,VIEW_W,VIEW_H,'#4c7a3a');
     // each yard site has its own look: a mowed lawn, a dry graded hillside, a marshy pond edge
     const site=(LEVELS[levelIdx]||{}).name;
     const look=site==='HILLSIDE GRADING'?'hill':site==='DETENTION POND'?'pond':'lot';
-    if(look==='hill'){ ctx.fillStyle='rgba(150,120,50,.30)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
+    if(look==='hill'){ ctx.fillStyle='rgba(150,120,50,.26)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
     else if(look==='pond'){ ctx.fillStyle='rgba(20,70,70,.22)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
-    else { ctx.fillStyle='rgba(90,170,60,.10)'; ctx.fillRect(0,0,VIEW_W,VIEW_H); }
+
     const wet=(c,r)=>grid[r]&&grid[r][c]==='~';
     for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++){
       if(grid[r][c]!=='.') continue;
@@ -4254,16 +4300,11 @@
         if(r%2===0){ ctx.fillStyle='rgba(255,255,255,.05)'; ctx.fillRect(x,y,TILE,TILE); }   // mowing stripes
         if(h%9===0){ const fx=x+3+(h>>4)%9, fy=y+3+(h>>8)%9; ctx.fillStyle=['#fff','#f2dc9b','#f29ac8','#ffd84a'][(h>>12)%4];
           ctx.fillRect(fx,fy,1,1); ctx.fillRect(fx+2,fy+1,1,1); ctx.fillRect(fx+1,fy+2,1,1); }
-        if(h%23===0){ ctx.fillStyle='#2f5a26'; ctx.fillRect(x+4,y+6,8,6); ctx.fillStyle='#3e7a32'; ctx.fillRect(x+5,y+5,6,5); ctx.fillStyle='#5aa04a'; ctx.fillRect(x+6,y+6,2,2); }  // shrub
       } else if(look==='hill'){
         if(h%5===0){ ctx.fillStyle='rgba(120,85,40,.45)'; ctx.fillRect(x+(h>>4)%10,y+(h>>8)%10,5,3); }   // bare dirt scuffs
-        if(h%11===0){ const rx=x+2+(h>>3)%10, ry=y+3+(h>>9)%9; ctx.fillStyle='#5e5a52'; ctx.fillRect(rx,ry,4,3); ctx.fillStyle='#8a857a'; ctx.fillRect(rx,ry,3,1); }  // rocks
-        if(h%29===0){ ctx.fillStyle='#8a6a3a'; ctx.fillRect(x+8,y+3,1,10); ctx.fillStyle='#ff6a1a'; ctx.fillRect(x+9,y+3,3,2); }  // survey stake + flag
       } else {
         const near=wet(c-1,r)||wet(c+1,r)||wet(c,r-1)||wet(c,r+1);
-        if(near && h%2===0){   // cattails along the water
-          for(let k=0;k<3;k++){ const rx=x+2+k*5+(h>>k)%2; ctx.fillStyle='#3e6a2a'; ctx.fillRect(rx,y+4,1,9); ctx.fillStyle='#6b3f1e'; ctx.fillRect(rx,y+3,1,3); }
-        }
+        if(near && h%4===0){ ctx.fillStyle='#2e5a3a'; ctx.fillRect(x+3+(h>>3)%9,y+2+(h>>6)%9,1,4); ctx.fillRect(x+5+(h>>3)%9,y+3+(h>>6)%9,1,3); }   // reeds at the water's edge
         if(h%7===0){ ctx.fillStyle='#2e5a3a'; ctx.fillRect(x+(h>>4)%12,y+(h>>8)%11,1,4); ctx.fillRect(x+(h>>4)%12+2,y+(h>>8)%11+1,1,3); }  // marsh grass
         if(h%13===0){ ctx.fillStyle='rgba(60,110,140,.35)'; ctx.fillRect(x+3+(h>>5)%6,y+5+(h>>9)%5,6,3); }  // puddle
       }
@@ -4273,7 +4314,6 @@
       const x=c*TILE, y=r*TILE;
       if(ch==='.'){
         const h=hash2(c,r);
-        if(h%3===0){ ctx.fillStyle='#3a6a2c'; ctx.fillRect(x+(h>>3)%13, y+(h>>7)%12, 1, 3); ctx.fillRect(x+(h>>3)%13+2, y+(h>>7)%12+1, 1, 2); }
         if(h%11===0){ ctx.fillStyle=(h>>5)%2?'#f2e27a':'#fff'; ctx.fillRect(x+(h>>9)%14, y+(h>>12)%14, 1, 1); }
       }
       else if(ch==='D'||ch==='S'){   // bare soil, darkened so the bright eroding patches stand out
@@ -4284,6 +4324,7 @@
         if(look==='pond'){ const h=hash2(c,r+11); if(h%3===0){ const lx=x+3+(h>>4)%8, ly=y+3+(h>>8)%8; ctx.fillStyle='#3e7a3a'; ctx.fillRect(lx,ly,4,3); ctx.fillStyle='#5aa04a'; ctx.fillRect(lx,ly,3,1); if(h%9===0){ ctx.fillStyle='#f29ac8'; ctx.fillRect(lx+1,ly-1,2,1); } } } }
     }
     drawPatchEdges();
+    drawProps();
     drawSiltFence();
   }
 
@@ -4314,7 +4355,7 @@
       if(t.state==='active'){
         for(let dy=0;dy<t.h;dy++) for(let dx=0;dx<t.w;dx++){
           const cx=x+dx*TILE, cy=y+dy*TILE;
-          ctx.drawImage(IMAGES.eroding, cx, cy, TILE, TILE);
+          eroTile(ctx,cx,cy);
           // runoff streaks washing downhill
           ctx.fillStyle='rgba(120,170,200,.55)';
           for(let k=0;k<3;k++){
