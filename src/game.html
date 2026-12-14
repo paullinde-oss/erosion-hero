@@ -828,7 +828,7 @@
   const INSPECTOR_RANGE=64, INSPECTOR_HALF_ANGLE=32*Math.PI/180;
   const INVULN_TIME=1.5;
   const PTS_TIME=5;                    // yard: points per second of storm time left when every patch is blanketed
-  const ROLL16_FIRST=4, ROLL16_EVERY=7; // 16' roll pickup: first one appears after 4s, the next 7s after the last is used
+  const ROLL16_FIRST=4, ROLL16_EVERY=7, ROLL16_SC=0.75; // 16' roll pickup: first one appears after 4s, the next 7s after the last is used
   const PTS_COVER=25, PTS_BLANKET=50, PTS_PENALTY=15, PTS_SITE_CLEAR=100, PTS_NO_HIT=100, PTS_PER_LIFE=50;
   const PTS_PER_ACCURACY=10;          // curtain: 1% match to plan = 10 pts (max 1000)
   const CURTAIN_SPEED=50, CURTAIN_TOLERANCE=22, CURTAIN_TIME_LIMIT=45;
@@ -2911,7 +2911,7 @@
         c.fillStyle='#0d0b08'; c.fillRect(px,py-5,32,3); c.fillStyle=col; c.fillRect(px+1,py-4,Math.max(1,Math.round(30*left)),1); }
       if(kind==='yard') insp(10+((Math.sin(t*1.2)+1)/2)*40, 24, Math.cos(t*1.2)>0);
       if(wide && k<0.45){ const hx=14+(k/0.45)*(px-18);
-        if(hx<38) drawRoll16(c, 42, py+16, 1, true, t);
+        if(hx<38) drawRoll16(c, 42, py+16, ROLL16_SC, true, t);
         else drawRoll16(c, hx, py+16-HERO_H-2, 0.6, false); }
       if(k<0.45 && kind==='pond'){   // around the water: along the top edge, then down to the patch
         const q=k/0.45, hx=q<0.6?10+q/0.6*46:56+(q-0.6)/0.4*(px-60), hy=q<0.6?24:24+(q-0.6)/0.4*(py+16-24);
@@ -3324,14 +3324,14 @@
       c.fillStyle='#b48a40'; c.beginPath(); c.arc(7.5,-5.5,1.6,0,Math.PI*2); c.fill();
       c.fillStyle='#6b4a22'; c.fillRect(7,-6,1,1);
     }
-    if(label){
-      const by=-15+Math.round(Math.sin((t||0)*5));
-      c.font='5px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
-      c.fillStyle='#0d0b08'; for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]]) c.fillText("16' ROLL",dx,by+dy);
-      c.fillStyle='#7fe0ff'; c.fillText("16' ROLL",0,by);
-      c.textAlign='left';
-    }
     c.restore();
+    if(label){   // label stays full size whatever the roll's scale
+      const lx=Math.round(x), by=Math.round(y-12*sc-3)+Math.round(Math.sin((t||0)*5));
+      c.save(); c.font='5px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
+      c.fillStyle='#0d0b08'; for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]]) c.fillText("16' ROLL",lx+dx,by+dy);
+      c.fillStyle='#7fe0ff'; c.fillText("16' ROLL",lx,by);
+      c.restore();
+    }
   }
   function rectSolidAt(x,y,w,h){
     const pts=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]];
@@ -4504,8 +4504,8 @@
     drawTiles();
     drawErosion();
     drawSlopeHints();
-    if(roll16){ const g=0.5+0.5*Math.sin(gameTime*6); ctx.fillStyle=`rgba(127,224,255,${0.18+0.18*g})`; ctx.beginPath(); ctx.ellipse(roll16.x, roll16.y-1, 13, 4, 0, 0, Math.PI*2); ctx.fill();
-      drawRoll16(ctx, roll16.x, roll16.y, 1, true, gameTime); }
+    if(roll16){ const g=0.5+0.5*Math.sin(gameTime*6); ctx.fillStyle=`rgba(127,224,255,${0.18+0.18*g})`; ctx.beginPath(); ctx.ellipse(roll16.x, roll16.y-1, 10, 3, 0, 0, Math.PI*2); ctx.fill();
+      drawRoll16(ctx, roll16.x, roll16.y, ROLL16_SC, true, gameTime); }
     eachInsp(()=>drawSightline());
     // depth sort the characters
     const items=(coop?P.filter(p=>!p.out):[null]).map(p=>({b:(p?p.o:player).y+(p?p.o:player).h, p}));
