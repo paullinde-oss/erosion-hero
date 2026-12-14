@@ -534,7 +534,7 @@
           <h2>HOW TO PLAY</h2>
           <div class="howto">
             <div><span class="keycap">MOVE</span><span id="howMove">Joystick / arrows</span></div>
-            <div><span class="keycap" id="howHoldKey">HOLD</span><span id="howHold">Action button on <b>eroding soil</b> to lay a blanket</span></div>
+            <div><span class="keycap" id="howHoldKey">HOLD</span><span id="howHold">Action button on <b>bare soil</b> to lay a blanket</span></div>
             <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
             <div><span class="keycap">WIN</span><span>Secure all 7 sites before the storm</span></div>
           </div>
@@ -744,7 +744,8 @@
       <h2>HOW TO PLAY</h2>
       <div class="howto">
         <div><span class="keycap">MOVE</span><span>Joystick, D-pad or arrows</span></div>
-        <div><span class="keycap">A</span><span>HOLD on <b>eroding soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
+        <div><span class="keycap">A</span><span>HOLD on <b>bare soil</b> to lay a blanket (flashing soil first!), or on an <b>open drain</b> to protect it</span></div>
+        <div><span class="keycap">16' ROLL</span><span>Grab it: your next blanket covers <b>two sections</b> at once</span></div>
         <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
         <div><span class="keycap">STEER</span><span>Trace the <b>turbidity curtain</b> plan with the boat. Closer = more points</span></div>
         <div><span class="keycap">WIN</span><span>Secure all 7 sites before the storm</span></div>
@@ -825,6 +826,8 @@
   const SPOT_TIME=0.85;                  // seconds in the Inspector's sightline before you're caught
   const INSPECTOR_RANGE=64, INSPECTOR_HALF_ANGLE=32*Math.PI/180;
   const INVULN_TIME=1.5;
+  const PTS_TIME=5;                    // yard: points per second of storm time left when every patch is blanketed
+  const ROLL16_FIRST=4, ROLL16_EVERY=7; // 16' roll pickup: first one appears after 4s, the next 7s after the last is used
   const PTS_COVER=25, PTS_BLANKET=50, PTS_PENALTY=15, PTS_SITE_CLEAR=100, PTS_NO_HIT=100, PTS_PER_LIFE=50;
   const PTS_PER_ACCURACY=10;          // curtain: 1% match to plan = 10 pts (max 1000)
   const CURTAIN_SPEED=50, CURTAIN_TOLERANCE=22, CURTAIN_TIME_LIMIT=45;
@@ -909,6 +912,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
   IMAGES.boom=mkImg(SPRITE_SRC.boom);
   IMAGES.basinCovered=mkImg(SPRITE_SRC.basinOpen); // (legacy name: this is the OPEN drain)
   const imgReady=im=>im && im.complete && im.naturalWidth>0;
+  IMAGES.roll16=SPRITE_SRC.roll16?mkImg(SPRITE_SRC.roll16):null;   // painted 16' roll sprite (optional; drawn in code without it)
 
   // Repeating textures, sampled in world space so a multi-tile patch reads as one surface.
   const patternCache={};
@@ -953,7 +957,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     if($('howMove')){ const cf=settings.mode==='show';
       $('howMove').textContent=cf?'D-pad':'Joystick / arrows';
       $('howHoldKey').textContent=cf?'HOLD A':'HOLD';
-      $('howHold').innerHTML=cf?'On <b>eroding soil</b> or an <b>open drain</b>':'Action button on <b>eroding soil</b> to lay a blanket'; }
+      $('howHold').innerHTML=cf?'On <b>bare soil</b> or an <b>open drain</b>':'Action button on <b>bare soil</b> to lay a blanket'; }
     document.querySelectorAll('[data-prize]').forEach(el=>{ el.textContent=settings.prize||''; el.style.display=settings.prize?'':'none'; });
     if($('prizeBtn')) $('prizeBtn').textContent=settings.prize?'EDIT':'ADD';
     Snd.setVolumes();
@@ -972,13 +976,13 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
   const BASE_LEVELS=[
     {
       type:'yard', name:'RESIDENTIAL LOT',
-      goal:'Blanket every eroding patch until the storm hits.',
+      goal:'Blanket ALL the bare soil before the storm hits.',
       tips:[
-        {icon:TILE_SRC.eroding, text:'Soil cut by gullies of running water is eroding. Stand on it and HOLD action to lay a blanket.'},
-        {icon:SPRITE_SRC.inspDown[0],   text:'Stay out of the Inspector\'s sightline or you\'ll get written up.'},
-        {icon:TILE_SRC.blanket,  text:'Each washout costs a life. Survive until the storm arrives.'}
+        {icon:TILE_SRC.eroding, text:'Stand on bare soil and HOLD action to lay a blanket. Flashing soil is eroding: cover it first or it washes out.'},
+        {icon:'ROLL16', text:'Grab a 16\' ROLL: your next blanket covers two sections at once.'},
+        {icon:TILE_SRC.blanket,  text:'Blanket every section to finish early for a time bonus. Bare soil when the storm hits costs a heart.'}
       ],
-      duration:34, spawnInterval:4.2, maxActive:2, activeLifetime:9.5, inspectorSpeed:34,
+      duration:40, spawnInterval:4.2, maxActive:2, activeLifetime:9.5, inspectorSpeed:34,
       map:[
         "################",
         "#..............#",
@@ -1000,13 +1004,13 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     },
     {
       type:'yard', name:'HILLSIDE GRADING',
-      goal:'More slopes and a longer Inspector route.',
+      goal:'Blanket all the soil. More slopes, longer patrol.',
       tips:[
         {icon:TILE_SRC.slope, text:'Graded slopes push you downhill. Laying a blanket holds you in place.'},
         {icon:TILE_SRC.eroding, text:'Watch the timer bars and cover the shortest one first.'},
         {icon:SPRITE_SRC.inspDown[0],   text:'The Inspector walks a longer route around the site.'}
       ],
-      duration:36, spawnInterval:3.7, maxActive:2, activeLifetime:10, inspectorSpeed:39,
+      duration:46, spawnInterval:3.7, maxActive:2, activeLifetime:10, inspectorSpeed:39,
       map:[
         "################",
         "#..............#",
@@ -1028,13 +1032,13 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     },
     {
       type:'yard', name:'DETENTION POND',
-      goal:'A big slope and a busy pond. Keep moving.',
+      goal:'Blanket all the soil. A big slope and a busy pond.',
       tips:[
         {icon:TILE_SRC.eroding, text:'Red, flashing timers are about to wash out. Hit those first.'},
         {icon:SPRITE_SRC.inspDown[0],   text:'Plan your route around the water and keep an eye on the Inspector.'},
         {icon:TILE_SRC.slope, text:'The long slope will drag you toward the pond.'}
       ],
-      duration:38, spawnInterval:3.4, maxActive:2, activeLifetime:10, inspectorSpeed:43,
+      duration:52, spawnInterval:3.4, maxActive:2, activeLifetime:10, inspectorSpeed:43,
       map:[
         "################",
         "#..............#",
@@ -1138,7 +1142,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     BASE_LEVELS.forEach(b=>{
       const l=Object.assign({}, b);
       if(d==='easy'){   // gentler than the booth tuning: for kids and first-timers
-        if(l.type==='yard'){ l.spawnInterval*=1.15; l.activeLifetime*=1.2; l.inspectorSpeed*=0.85; }
+        if(l.type==='yard'){ l.spawnInterval*=1.15; l.activeLifetime*=1.2; l.inspectorSpeed*=0.85; l.duration*=1.15; }
         else if(l.type==='road' && l.dir==='up'){ l.carSpeed*=0.85; l.obstacleIntervalMin*=1.25; l.obstacleIntervalMax*=1.25; l.basinSpawnInterval*=1.1; }
         else if(l.type==='road'){ l.obstacleIntervalMin*=1.25; l.obstacleIntervalMax*=1.25; l.obstacleSpeedMult*=0.9; l.basinSpawnInterval*=1.1; }
         else if(l.type==='curtain'){ l.current=0; l.planPreview+=1; }
@@ -1165,7 +1169,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
       }
       l.inspector2 = l.type==='yard' && coop && d!=='easy';   // 2 players (not EASY): a second Inspector on every yard site
       if(coop){   // 2 players: same number of patches/drains to score as solo (same max points), but more danger
-        if(l.type==='yard'){ l.activeLifetime*=0.7; l.inspectorSpeed*=1.2; }
+        if(l.type==='yard'){ l.activeLifetime*=0.7; l.inspectorSpeed*=1.2; l.duration*=0.9; }   // two crews blanket faster: a shorter storm
         else if(l.type==='road' && l.dir==='up'){ l.carSpeed*=1.12; l.obstacleIntervalMin*=0.7; l.obstacleIntervalMax*=0.7; }
         else if(l.type==='road'){ l.obstacleSpeedMult*=1.12; l.obstacleIntervalMin*=0.7; l.obstacleIntervalMax*=0.7; }
         if(d==='conf'){   // booth teams were cruising: a third patch / drain at once, a little busier everywhere
@@ -1778,6 +1782,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
   let state='TITLE';
   let levelIdx=0, score=0, lives=MAX_LIVES, displayScore=0;
   let siteStats={covers:0, hits:0};
+  let roll16=null, roll16Timer=0;   // the 16' roll pickup lying on a yard site ({x,y,t}), and the countdown to the next one
   let gameTime=0;
   let grid=[], erosionTiles=[], rainProgress=0, spawnTimer=0;
   let obstacles=[], basins=[], invulnTimer=0;
@@ -2176,7 +2181,8 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     particles=[]; popups=[]; banner=null;
     rainProgress=0; invulnTimer=0;
     player.layProgress=0; player.layTarget=null; player.laying=false; player.facing='down'; player.moving=false; player.sliding=false;
-    siteStats={covers:0,hits:0}; midDrains=0; bandHist=[]; prevGap=9; sinceSpawn=9;
+    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; }
+    midDrains=0; bandHist=[]; prevGap=9; sinceSpawn=9;
     if(lvl.type==='road' && lvl.dir==='up'){
       grid=[]; erosionTiles=[]; obstacles=[]; basins=[];
       basinTimer=1.2; obstacleTimer=2.2; truckSchedule=lvl.bmpTruckAt.slice();
@@ -2451,7 +2457,7 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     $('ctrlPad').innerHTML=pad;
     const padTeam=coop && !conf && P.some(p=>(p.src||'').startsWith('pad'));
     $('ctrlTips').innerHTML=(coop?'':`<div><span class="keycap">MOVE</span><span>${move}</span></div>`)+`
-      <div><span class="keycap">HOLD ${coop&&!conf?(padTeam?'A':'LAY'):act}</span><span>${coop&&!conf&&!padTeam?'your lay key ':''}on <b>eroding soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
+      <div><span class="keycap">HOLD ${coop&&!conf?(padTeam?'A':'LAY'):act}</span><span>${coop&&!conf&&!padTeam?'your lay key ':''}on <b>bare soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
       <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>`+
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
     $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'TAP TO START':'PRESS SPACE TO START';
@@ -2862,11 +2868,15 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
       const px=74, py=36;
       if(kind==='pond'){ c.fillStyle='#2f5f86'; c.fillRect(6,30,52,30); c.fillStyle='#4a7aa0'; for(let x=10;x<56;x+=8) c.fillRect(x,36+((x/8)%2)*8,4,1); c.fillStyle='#6b4a2a'; c.fillRect(6,29,52,1); }
       const p=k<0.45?0:k<0.85?(k-0.45)/0.4:1;
-      lay(px,py,p);
-      if(p<1){   // the patch's countdown: green, yellow, then flashing red (the same on every yard site)
+      const wide=kind==='yard';   // site 1 demo: grab the 16' roll on the way, then one blanket covers two sections
+      lay(px,py,p); if(wide) lay(px,py-16,p);
+      if(p<1 && !wide){   // the patch's countdown: green, yellow, then flashing red (the same on every yard site)
         const left=1-Math.min(1,k/0.5), col=left>0.6?'#5ac24a':left>0.35?'#e8b923':(Math.floor(t*8)%2?'#ff3a1a':'#fff3c4');
         c.fillStyle='#0d0b08'; c.fillRect(px,py-5,32,3); c.fillStyle=col; c.fillRect(px+1,py-4,Math.max(1,Math.round(30*left)),1); }
-      if(kind==='yard') insp(18+((Math.sin(t*1.2)+1)/2)*90, 22, Math.cos(t*1.2)>0);
+      if(kind==='yard') insp(10+((Math.sin(t*1.2)+1)/2)*40, 24, Math.cos(t*1.2)>0);
+      if(wide && k<0.45){ const hx=14+(k/0.45)*(px-18);
+        if(hx<38) drawRoll16(c, 42, py+16, 1, true, t);
+        else drawRoll16(c, hx, py+16-HERO_H-2, 0.6, false); }
       if(k<0.45 && kind==='pond'){   // around the water: along the top edge, then down to the patch
         const q=k/0.45, hx=q<0.6?10+q/0.6*46:56+(q-0.6)/0.4*(px-60), hy=q<0.6?24:24+(q-0.6)/0.4*(py+16-24);
         hero(hx, hy, q<0.6?'right':'down', true);
@@ -2962,11 +2972,25 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
   }
   function siteComplete(){
     const lvl=LEVELS[levelIdx];
-    state='STAGE_END';
-    for(const o of heroObjs()){ o.layTarget=null; o.layProgress=0; o.laying=false; }
+    let bare=[];
     if(lvl.type==='yard'){
-      stageEndT=2.2; lightning=1; sfx.thunder();
-      showBanner('STORM HIT!\nSITE HELD','good',2.2);
+      bare=erosionTiles.filter(t=>t.state!=='covered');
+      if(bare.length){   // the storm hit with soil still bare: it all washes out, for one heart at most
+        for(const t of bare){ t.state='dormant'; t.timer=0; burst((t.col+t.w/2)*TILE,(t.row+t.h/2)*TILE,18,['#5e3f24','#7a5230','#3a2a18','#4a7aa0'],55,0.7); }
+        siteStats.bare=bare.length;
+        score=Math.max(0, score-bare.length*PTS_PENALTY);
+        lightning=1; sfx.thunder(); sfx.washout();
+        loseLife('STORM HIT!\n'+bare.length+' BARE');
+        if(state!=='PLAYING') return;   // that was the last heart
+      } else siteStats.timeLeft=Math.max(0, Math.round((1-rainProgress)*lvl.duration));
+    }
+    state='STAGE_END';
+    roll16=null;
+    for(const o of heroObjs()){ o.layTarget=null; o.layProgress=0; o.laying=false; o.layPartner=null; o.has16=false; }
+    if(lvl.type==='yard'){
+      stageEndT=2.4;
+      if(bare.length) showBanner('STORM HIT!\n'+bare.length+' BARE PATCH'+(bare.length>1?'ES':''),'bad',2.4);
+      else { showBanner('ALL BLANKETED!\nSITE SECURED','good',2.4); sfx.cover(); }
     } else if(lvl.type==='road'){
       stageEndT=1.8;
       showBanner('STREET SECURED','good',1.8);
@@ -2998,12 +3022,15 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
       return;
     }
     const noHit=siteStats.hits===0;
-    const bonus=PTS_SITE_CLEAR+(noHit?PTS_NO_HIT:0);
+    const tBonus=(siteStats.timeLeft||0)*PTS_TIME;
+    const bonus=PTS_SITE_CLEAR+(noHit?PTS_NO_HIT:0)+tBonus;
     const rows=[
       {label:lvl.type==='road'?'INLETS':'BLANKETS', qty:`${siteStats.covers}x${lvl.type==='road'?PTS_COVER:PTS_BLANKET}`, val:siteStats.covers*(lvl.type==='road'?PTS_COVER:PTS_BLANKET)},
-      {label:'PENALTIES', qty:`${siteStats.hits}x${PTS_PENALTY}`, val:-siteStats.hits*PTS_PENALTY},
-      {label:'SITE SECURED', val:PTS_SITE_CLEAR}
+      {label:'PENALTIES', qty:`${siteStats.hits}x${PTS_PENALTY}`, val:-siteStats.hits*PTS_PENALTY}
     ];
+    if(siteStats.bare) rows.push({label:'BARE SOIL', qty:`${siteStats.bare}x${PTS_PENALTY}`, val:-siteStats.bare*PTS_PENALTY});
+    rows.push({label:'SITE SECURED', val:PTS_SITE_CLEAR});
+    if(tBonus) rows.push({label:'STORM TIME LEFT', qty:`${siteStats.timeLeft}s x${PTS_TIME}`, val:tBonus});
     if(noHit) rows.push({label:'NO-HIT BONUS', val:PTS_NO_HIT});
     displayScore=score; // count up from the pre-bonus total
     score+=bonus;
@@ -3135,11 +3162,13 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     const centerCol=Math.floor((player.x+player.w/2)/TILE);
     const centerRow=Math.floor((player.y+player.h/2)/TILE);
     const inPatch=(t,c,r)=>c>=t.col && c<t.col+t.w && r>=t.row && r<t.row+t.h;
-    let onTile=erosionTiles.find(t=>t.state==='active' && inPatch(t,centerCol,centerRow));
+    // any uncovered patch can be blanketed: bare soil before it erodes, or eroding soil before it washes out
+    const open=t=>t.state==='active'||t.state==='dormant';
+    let onTile=erosionTiles.find(t=>open(t) && inPatch(t,centerCol,centerRow));
     // slopes: stand anywhere on the patch (or just above it facing downhill) and hold the button;
     // the blanket always unrolls from the TOP down, the hero walking the roll downhill.
     if(!onTile && player.facing==='down'){
-      const below=erosionTiles.find(t=>t.state==='active' && inPatch(t,centerCol,centerRow+1));
+      const below=erosionTiles.find(t=>open(t) && inPatch(t,centerCol,centerRow+1));
       if(below && isSlopePatch(below)) onTile=below;
     }
     const laying=!!(onTile && IN.action);
@@ -3163,13 +3192,23 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     if(laying) player.sliding=false;
     if(laying){
       // the hero faces the blanket, so it unrolls on the side he's facing
-      if(player.layTarget!==onTile){ player.layProgress=0; player.layDir=isSlopePatch(onTile)?'slope':player.facing; }
+      if(player.layTarget!==onTile){ player.layProgress=0; player.layDir=isSlopePatch(onTile)?'slope':player.facing;
+        player.layPartner=player.has16?roll16Partner(onTile, player.layDir):null; }   // a 16' roll is twice as wide: it also covers the patch alongside
+      if(player.layPartner && player.layPartner.state==='covered') player.layPartner=null;
       player.layTarget=onTile;
       player.layProgress=Math.min(1, player.layProgress+dt/1.2);
       player.layTick-=dt;
       if(player.layTick<=0){ sfx.layTick(player.layProgress); player.layTick=0.11; }
       if(player.layProgress>=1){
         onTile.state='covered';
+        const mate=player.layPartner;
+        if(mate){
+          mate.state='covered'; mate.timer=0; player.has16=false; player.layPartner=null; roll16Timer=ROLL16_EVERY;
+          const mx=(mate.col+mate.w/2)*TILE, my=(mate.row+mate.h/2)*TILE;
+          burst(mx,my,20,['#d6b25e','#f2dc9b','#a9823b'],55,0.6);
+          score+=PTS_BLANKET; siteStats.covers++;
+          popup((onTile.col*TILE+mate.col*TILE)/2+TILE*onTile.w/2, Math.min(onTile.row,mate.row)*TILE-14, "16' ROLL!", '#7fe0ff');
+        }
         { const ni=nearestInsp((onTile.col+onTile.w/2)*TILE,(onTile.row+onTile.h/2)*TILE);
           if(ni && Math.hypot(ni.x-(onTile.col+onTile.w/2)*TILE, ni.y-(onTile.row+onTile.h/2)*TILE)<90 && Math.random()<0.6) inspSay(ni,'cover'); }
         const cx=(onTile.col+onTile.w/2)*TILE, cy=(onTile.row+onTile.h/2)*TILE;
@@ -3185,6 +3224,78 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     }
   }
   function isSlopePatch(t){ return grid[t.row] && grid[t.row][t.col]==='S'; }
+  // 16' roll: the uncovered patch of the same kind right alongside t. Prefer the one beside the roll's
+  // width (left/right when unrolling up or down, above/below when unrolling sideways) so it reads as one wide blanket.
+  function roll16Partner(t, dir){
+    const taken=new Set(); for(const o of heroObjs()) if(o!==player){ if(o.layTarget) taken.add(o.layTarget); if(o.layPartner) taken.add(o.layPartner); }
+    const ok=u=>u!==t && (u.state==='active'||u.state==='dormant') && !taken.has(u) && isSlopePatch(u)===isSlopePatch(t);
+    const side=u=>u.row===t.row && u.h===t.h && (u.col===t.col+t.w || u.col+u.w===t.col);
+    const stack=u=>u.col===t.col && u.w===t.w && (u.row===t.row+t.h || u.row+u.h===t.row);
+    const vert=dir==='down'||dir==='up'||dir==='slope';
+    return erosionTiles.find(u=>ok(u) && (vert?side(u):stack(u))) || erosionTiles.find(u=>ok(u) && (vert?stack(u):side(u))) || null;
+  }
+  function hasRoll16Pair(){ return erosionTiles.some(t=>(t.state==='active'||t.state==='dormant') && roll16Partner(t,'down')); }
+  // the 16' roll pickup: one at a time, dropped on open grass away from the crew; walk over it to grab it
+  function updateRoll16(dt){
+    const heroes=heroObjs();
+    if(!roll16){
+      if(heroes.some(o=>o.has16)) return;
+      roll16Timer-=dt;
+      if(roll16Timer>0 || !hasRoll16Pair()) return;
+      const spots=[];
+      for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++){
+        if(grid[r][c]!=='.') continue;
+        const x=c*TILE+8, y=r*TILE+12;
+        if(heroes.some(o=>Math.hypot(o.x+o.w/2-x, o.y+o.h/2-y)<40)) continue;
+        spots.push({x,y});
+      }
+      if(!spots.length) return;
+      roll16={...spots[Math.floor(Math.random()*spots.length)], t:0};
+      burst(roll16.x, roll16.y-4, 10, ['#f2dc9b','#7fe0ff'], 30, 0.5);
+      sfx.blip();
+      return;
+    }
+    roll16.t+=dt;
+    for(const o of heroes){
+      if(o.has16 || (coop && P.find(p=>p.o===o && p.out))) continue;
+      if(Math.hypot(o.x+o.w/2-roll16.x, o.y+o.h/2-(roll16.y-4))<10){
+        o.has16=true;
+        popup(roll16.x, roll16.y-18, "16' ROLL!", '#7fe0ff');
+        showBanner("16' ROLL!\nCOVERS 2 AT ONCE",'good',1.3);
+        sfx.select();
+        roll16=null;
+        break;
+      }
+    }
+  }
+  // the 16' roll: a straw blanket roll lying on its side, spiral end to the right. (x, y) = bottom centre.
+  // Uses the painted sprite if one has been added (IMAGES.roll16), else draws it in code.
+  function drawRoll16(c, x, y, sc, label, t){
+    c.save(); c.translate(x,y); c.scale(sc,sc);
+    c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,11,2.2,0,0,Math.PI*2); c.fill();
+    if(imgReady(IMAGES.roll16)) c.drawImage(IMAGES.roll16,-13,-11,26,11);
+    else {
+      c.fillStyle='#0d0b08'; c.fillRect(-11,-10,19,9);                     // outline
+      c.fillStyle='#c9a052'; c.fillRect(-10,-9,17,7);                      // straw body
+      c.fillStyle='#ead08a'; c.fillRect(-10,-9,17,1); c.fillRect(-9,-8,15,1);
+      c.fillStyle='#8a6a30'; c.fillRect(-10,-3,17,1);
+      c.fillStyle='#a9823b'; for(let i=-8;i<6;i+=4) c.fillRect(i,-9,1,7);  // netting bands
+      c.fillStyle='#f2dc9b'; for(let i=-9;i<6;i+=3) c.fillRect(i+((i*7)&1),-6+((i*5)&1),1,1);
+      c.fillStyle='#0d0b08'; c.beginPath(); c.arc(7.5,-5.5,5,0,Math.PI*2); c.fill();   // spiral end
+      c.fillStyle='#b48a40'; c.beginPath(); c.arc(7.5,-5.5,4,0,Math.PI*2); c.fill();
+      c.fillStyle='#6b4a22'; c.beginPath(); c.arc(7.5,-5.5,2.6,0,Math.PI*2); c.fill();
+      c.fillStyle='#b48a40'; c.beginPath(); c.arc(7.5,-5.5,1.6,0,Math.PI*2); c.fill();
+      c.fillStyle='#6b4a22'; c.fillRect(7,-6,1,1);
+    }
+    if(label){
+      const by=-15+Math.round(Math.sin((t||0)*5));
+      c.font='5px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
+      c.fillStyle='#0d0b08'; for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]]) c.fillText("16' ROLL",dx,by+dy);
+      c.fillStyle='#7fe0ff'; c.fillText("16' ROLL",0,by);
+      c.textAlign='left';
+    }
+    c.restore();
+  }
   function rectSolidAt(x,y,w,h){
     const pts=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]];
     for(const [px,py] of pts){
@@ -3611,6 +3722,8 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
         } else {
           rainProgress+=dt/lvl.duration;
           eachP(()=>updatePlayer(dt));
+          if(state==='PLAYING' && erosionTiles.length && erosionTiles.every(t=>t.state==='covered')){ siteComplete(); break; }   // every patch blanketed: done early
+          if(state==='PLAYING') updateRoll16(dt);
           if(state==='PLAYING') updateErosion(dt,lvl);
           if(state==='PLAYING') updateInspector(dt);
           Snd.setTempo(rainProgress>0.8?1.12:1);
@@ -4241,8 +4354,10 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     // laying: the blanket unrolls away from the hero, who works the roll at its leading edge
     eachP(()=>{
     if(player.laying && player.layTarget){
-      const t=player.layTarget, p=Math.max(0.04,player.layProgress);
-      const x=t.col*TILE, y=t.row*TILE, W=t.w*TILE, H=t.h*TILE;
+      const t=player.layTarget, p=Math.max(0.04,player.layProgress), m=player.layPartner;
+      // a 16' roll lays one blanket across both patches
+      const x=(m?Math.min(t.col,m.col):t.col)*TILE, y=(m?Math.min(t.row,m.row):t.row)*TILE;
+      const W=(m?Math.max(t.col+t.w,m.col+m.w):t.col+t.w)*TILE-x, H=(m?Math.max(t.row+t.h,m.row+m.h):t.row+t.h)*TILE-y;
       let pose=HERO.lay[player.layDir]||HERO.lay.down;
       const snap=v=>Math.round(v*2)/2;
       let px, py;
@@ -4358,12 +4473,16 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     drawTiles();
     drawErosion();
     drawSlopeHints();
+    if(roll16){ const g=0.5+0.5*Math.sin(gameTime*6); ctx.fillStyle=`rgba(127,224,255,${0.18+0.18*g})`; ctx.beginPath(); ctx.ellipse(roll16.x, roll16.y-1, 13, 4, 0, 0, Math.PI*2); ctx.fill();
+      drawRoll16(ctx, roll16.x, roll16.y, 1, true, gameTime); }
     eachInsp(()=>drawSightline());
     // depth sort the characters
     const items=(coop?P.filter(p=>!p.out):[null]).map(p=>({b:(p?p.o:player).y+(p?p.o:player).h, p}));
     for(const ins of inspectors) items.push({b:ins.y+6, insp:ins});
     items.sort((a,b)=>a.b-b.b);
     for(const it of items){ if(it.insp){ const sv=inspector; inspector=it.insp; drawInspector(); inspector=sv; } else drawHeroP(it.p); }
+    for(const o of heroObjs()) if(o.has16 && !o.laying && !(coop && P.find(p=>p.o===o && p.out)))   // carrying a 16' roll: shown over the hero's head
+      drawRoll16(ctx, o.x+o.w/2, o.y+o.h-HERO_H-2+Math.round(Math.sin(gameTime*6)), 0.6, false);
   }
 
   function drawRoad(){
@@ -5053,7 +5172,10 @@ const SPRITE_SRC = {"cone": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAA
     place(c,r){ player.x=c*TILE+3; player.y=r*TILE+3; },
     get units(){ return erosionTiles.filter(t=>t.state==='active').map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,timer:t.timer})); },
     get grid(){ return grid; },
-    get siteHits(){ return siteStats.hits; },
+    get siteHits(){ return siteStats.hits; }, get siteStats(){ return siteStats; },
+    get roll16(){ return roll16; }, get has16(){ return heroObjs().map(o=>!!o.has16); }, give16(){ player.has16=true; },
+    get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
+    coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
     duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
