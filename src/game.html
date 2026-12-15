@@ -919,6 +919,14 @@
   ['inspDown','inspUp','inspSide'].forEach(k=>{ WALK[k]=SPRITE_SRC[k].map(mkImg); });
   const sized=d=>({img:mkImg(d.src), w:d.w, h:d.h});
   const CARS=SPRITE_SRC.cars.map(sized);
+  // traffic picks from a shuffled bag per road: every vehicle shows up before any repeats, and the same one
+  // never comes twice in a row (not even across a reshuffle)
+  const carBags=new Map();
+  function nextCar(pool){
+    let b=carBags.get(pool); if(!b) carBags.set(pool, b={bag:[], last:null});
+    if(!b.bag.length){ b.bag=pool.slice().sort(()=>Math.random()-0.5); if(pool.length>1 && b.bag[b.bag.length-1]===b.last) b.bag.unshift(b.bag.pop()); }
+    return (b.last=b.bag.pop());
+  }
   const NB={front:SPRITE_SRC.nb.front.map(d=>Object.assign(sized(d),{door:d.door,garage:d.garage})), back:SPRITE_SRC.nb.back.map(sized)};
   const UP={cars:SPRITE_SRC.up.cars.map(sized), truck:sized(SPRITE_SRC.up.truck)};
   ['house1','house2','house3','tree','bush','deck'].forEach(k=>{ UP[k]=sized(SPRITE_SRC.up[k]); });
@@ -2414,7 +2422,7 @@
     obstacleTimer-=dt;
     if(obstacleTimer<=0){
       const lane=Math.random()<0.5?0:1, right=lane===1;
-      const truck=Math.random()<0.15, sprite=truck?BMP_TRUCK:CARS[(Math.random()*CARS.length)|0];
+      const truck=Math.random()<0.15 && !(obstacles.length && obstacles[obstacles.length-1].kind==='truck'), sprite=truck?BMP_TRUCK:nextCar(CARS);
       const y=(lane===0?ROAD_TOP:(ROAD_TOP+ROAD_BOTTOM)/2)+((ROAD_BOTTOM-ROAD_TOP)/2-sprite.h)/2;
       obstacles.push({x:right?-sprite.w-24:VIEW_W+24, y, lane, w:sprite.w, h:sprite.h, kind:truck?'truck':'car', sprite,
                       speed:lane?52:44, dir:right?1:-1, flip:right, honked:false});
@@ -3651,7 +3659,7 @@
       prevGap=sinceSpawn; sinceSpawn=0;
       const isBike=!bikeOnRoad && bikeCooldown<=0 && Math.random()<0.35;
       if(isBike) bikeCooldown=14;
-      const sprite=isBike?BIKE:CARS[(Math.random()*CARS.length)|0];
+      const sprite=isBike?BIKE:nextCar(CARS);
       const speed=scrollSpeed*lvl.obstacleSpeedMult*roadDifficulty*(isBike?0.7:1);
       const lane=pickLane();
       obstacles.push({x:VIEW_W+speed*0.75, y:laneY(lane,sprite.h), lane, w:sprite.w, h:sprite.h,
@@ -4649,6 +4657,31 @@
     }
     return true;
   }
+  // side-view traffic shadows: a soft dark patch under each tyre (found from the sprite's own bottom rows, so the
+  // truck's gap between axles and its overhangs stay clear) plus a faint band under the body between the wheels
+  const wheelSpans=new Map();
+  function spansOf(sp){
+    if(wheelSpans.has(sp)) return wheelSpans.get(sp);
+    const im=sp.img; if(!imgReady(im)) return null;
+    const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight;
+    const x=c.getContext('2d'); x.drawImage(im,0,0);
+    const rows=Math.max(2,Math.round(c.height*0.06)), d=x.getImageData(0,c.height-rows,c.width,rows).data, k=sp.w/c.width, runs=[];
+    let start=-1;
+    for(let i=0;i<=c.width;i++){
+      let on=false; if(i<c.width) for(let r=0;r<rows;r++) if(d[(r*c.width+i)*4+3]>0){ on=true; break; }
+      if(on && start<0) start=i; if(!on && start>=0){ if(i-start>=4) runs.push([start*k,(i-start)*k]); start=-1; }
+    }
+    wheelSpans.set(sp,runs); return runs;
+  }
+  function drawWheelShadow(o, ox, oy){
+    const runs=spansOf(o.sprite), by=oy+o.h-1;
+    if(!runs || !runs.length){ ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(ox+3, by-1, o.w-6, 2); return; }
+    const fx=v=>o.flip?ox+o.w-v:ox+v;
+    const xs=runs.flatMap(r=>[fx(r[0]),fx(r[0]+r[1])]), a=Math.min(...xs), b=Math.max(...xs);
+    ctx.fillStyle='rgba(0,0,0,.16)'; ctx.fillRect(Math.round(a), by-1, Math.round(b-a), 2);
+    ctx.fillStyle='rgba(0,0,0,.32)';
+    for(const [x0,w] of runs){ const cx=(fx(x0)+fx(x0+w))/2; ctx.beginPath(); ctx.ellipse(cx, by+0.5, w/2+1.5, 1.6, 0, 0, Math.PI*2); ctx.fill(); }
+  }
   function drawRoad(){
     if(!drawStreetSky()){
     // sky + far skyline (fallback until the sky art has loaded)
@@ -4730,7 +4763,7 @@
     for(const it of items){
       if(it.hero){ drawHeroP(it.p); continue; }
       const o=it.o, ox=Math.round(o.x), oy=Math.round(o.y);
-      ctx.fillStyle='rgba(0,0,0,.35)'; ctx.fillRect(ox+3, oy+o.h-2, o.w-6, 3);
+      drawWheelShadow(o, ox, oy);
       if(o.kind!=='bike'){
         const hy=oy+o.h*0.62;
         ctx.fillStyle='rgba(255,240,170,.18)';
@@ -4835,7 +4868,7 @@
     }
     if(obstacleTimer<=0){
       const dir=Math.random()<0.6?'down':'up';
-      spawnCar(dir, UP.cars[(Math.random()*UP.cars.length)|0], lvl.carSpeed*roadDifficulty*(0.9+Math.random()*0.25), 'car');
+      spawnCar(dir, nextCar(UP.cars), lvl.carSpeed*roadDifficulty*(0.9+Math.random()*0.25), 'car');
       obstacleTimer=(lvl.obstacleIntervalMin+Math.random()*(lvl.obstacleIntervalMax-lvl.obstacleIntervalMin))/roadDifficulty;
       roadDifficulty=Math.min(1.4, roadDifficulty*1.04);
     }
@@ -5390,7 +5423,7 @@
   // QA hook for automated playtests (read-only snapshot + jump).
   window.__erosionHero={
     get state(){ return state; }, get score(){ return score; }, get lives(){ return lives; },
-    get level(){ return levelIdx; }, get accuracy(){ return curtainAccuracy; }, get upBikes(){ return upBikes.map(b=>({x:b.x,y:b.y,h:b.h})); }, get bikeT(){ return upBikeTimer; },
+    get level(){ return levelIdx; }, get accuracy(){ return curtainAccuracy; }, get upBikes(){ return upBikes.map(b=>({x:b.x,y:b.y,h:b.h})); }, get bikeT(){ return upBikeTimer; }, get traffic(){ return obstacles.map(o=>({k:o.kind, i:Math.max(CARS.indexOf(o.sprite),UP.cars.indexOf(o.sprite)), x:Math.round(o.x), y:Math.round(o.y)})); },
     gaps(){ const f=s=>upLots[s].map(l=>[Math.round(l.y+l.house.h),Math.round(l.y+l.h)]); return {L:f("left"),R:f("right")}; }, invuln(){ invulnTimer=999; },
     jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, title(){ goTitle(); }, charsel(id,n){ if(n) setupPlayers(n); HERO=CREW.find(c=>c.id===id)||HERO; openCharSelect(); }, setProgress(p){ rainProgress=p; },
     coverSome(n){ erosionTiles.slice(0,n).forEach(t=>{ t.state="covered"; t.timer=0; }); },

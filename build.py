@@ -8,6 +8,9 @@ import base64
 import pathlib
 
 root = pathlib.Path(__file__).resolve().parent
+import sys; sys.path.insert(0, str(root / "tools"))
+from clean_fringe import run as clean_fringe   # strip magenta fringe / keyed-out holes from new sprites (no-op when clean)
+clean_fringe(["src/hero_sprites.js", "src/sprites_v2.js"])
 src = (root / "src" / "game.html").read_text()
 assets = (root / "src" / "assets.js").read_text()
 hero = (root / "src" / "hero_sprites.js").read_text()
