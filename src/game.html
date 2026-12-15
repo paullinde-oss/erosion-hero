@@ -510,7 +510,7 @@
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" width="512" height="480"></canvas>
+  <canvas id="game" width="1024" height="960"></canvas>
 
   <!-- TITLE / ATTRACT MODE -->
   <div class="overlay" id="titleScreen">
@@ -821,7 +821,7 @@
   const HUD_H=16;                       // top HUD strip (logical px)
   const VIEW_W=256, VIEW_H=224;         // playfield (logical px)
   const SCREEN_W=256, SCREEN_H=240;     // full logical screen
-  const RENDER_SCALE=2;                 // canvas backing store is 2x for crisper sprites
+  const RENDER_SCALE=4;                 // canvas backing store is 4x so the Gemini art keeps its detail
   const ROAD_TOP=64, ROAD_BOTTOM=160;   // drivable band on the road site
   const MAX_LIVES=4;
   const SPOT_TIME=0.85;                  // seconds in the Inspector's sightline before you're caught
@@ -840,8 +840,8 @@
   // Demo canvases (title cards, how-to-play, attract) draw in logical pixels like the game but render at the
   // game's 2x, so sprites keep their full detail instead of being squashed to half size and looking soft.
   function crispCtx(cv){
-    if(!cv._crisp){ cv._lw=cv.width; cv._lh=cv.height; cv.width=cv._lw*2; cv.height=cv._lh*2; cv._crisp=true; }
-    const c=cv.getContext('2d'); c.setTransform(2,0,0,2,0,0); c.imageSmoothingEnabled=false; return c;
+    if(!cv._crisp){ cv._lw=cv.width; cv._lh=cv.height; cv.width=cv._lw*RENDER_SCALE; cv.height=cv._lh*RENDER_SCALE; cv._crisp=true; }
+    const c=cv.getContext('2d'); c.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0); c.imageSmoothingEnabled=false; return c;
   }
   ctx.imageSmoothingEnabled=false;
   const $=id=>document.getElementById(id);
@@ -2002,8 +2002,8 @@
   const curtainAvg=()=>curtainAccs.length?Math.round(curtainAccs.reduce((x,y)=>x+y,0)/curtainAccs.length):null;
   // Main Street neighborhood: one house per lot. Top side: houses with garages and driveways facing
   // the street. Bottom side: house backs behind a privacy fence (the camera sees them from behind).
-  const NB_LAWN_Y=46, NB_WALK_Y=56;           // top side: house base line, sidewalk top
-  const NB_TOP_SCALE=1.05, NB_BACK_SCALE=1.05, NB_BACK_Y=181;
+  const NB_LAWN_Y=52, NB_WALK_Y=56;           // top side: house base line, sidewalk top
+  const NB_TOP_SCALE=1, NB_BACK_SCALE=1, NB_BACK_Y=181;
   function makeLot(x, side){
     const set=side==='top'?NB.front:NB.back, last=makeLot.last||(makeLot.last={});
     let house; do house=set[(Math.random()*set.length)|0]; while(set.length>1 && house===last[side]);   // no twins side by side
@@ -4563,12 +4563,12 @@
   function drawStreetSky(){
     const c=SKY_IMG.clouds, h=SKY_IMG.horizon;
     if(!(c.complete&&c.naturalWidth&&h.complete&&h.naturalWidth)) return false;
-    const cw=Math.round(c.naturalWidth/2), ch=Math.round(c.naturalHeight/2);
+    const cw=Math.round(c.naturalWidth/4), ch=Math.round(c.naturalHeight/4);
     const co=Math.round((worldScroll*0.05+performance.now()/1000*1.5)%cw);
     const clouds=()=>{ for(let x=-co; x<VIEW_W; x+=cw) ctx.drawImage(c, Math.round(x), 0, cw, ch); };
     clouds();
     if(lightning>0){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=lightning*0.7; clouds(); ctx.restore(); }
-    const hw=Math.round(h.naturalWidth/2), hh=Math.round(h.naturalHeight/2), hy=31-hh, ho=Math.round((worldScroll*0.15)%(hw*2));
+    const hw=Math.round(h.naturalWidth/4), hh=Math.round(h.naturalHeight/4), hy=31-hh, ho=Math.round((worldScroll*0.15)%(hw*2));
     for(let i=0, x=-ho; x<VIEW_W; i++, x+=hw){
       const X=Math.round(x);
       if(i%2){ ctx.save(); ctx.translate(X+hw,0); ctx.scale(-1,1); ctx.drawImage(h,0,hy,hw,hh); ctx.restore(); }
