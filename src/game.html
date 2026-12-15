@@ -925,11 +925,11 @@
         for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){ const k=(c+dc)+','+(r+dr); if(!seen.has(k)&&!isSolid(g(c+dc,r+dr))){ seen.add(k); q.push([c+dc,r+dr]); } } }
       return n; };
     let open=0; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(!isSolid(grid[r][c])) open++;
-    const ok=(c,r)=>{ if(g(c,r)!=='.') return false;
+    const ok=(c,r)=>{ if(g(c,r)!=='.' || c<2 || c>COLS-3 || r<2 || r>ROWS-3) return false;
       for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++){ const ch=g(c+dc,r+dr); if(ch==='D'||ch==='S'||ch==='~'||ch==='P') return false; }
       if(Math.abs(c-start[0])+Math.abs(r-start[1])<3) return false;
       return !patrol.some(([pc,pr])=>Math.abs(pc-c)+Math.abs(pr-r)<1); };
-    const cells=[]; for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++) cells.push([c,r]);
+    const cells=[]; for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++) cells.push([c,r]);
     cells.sort(()=>Math.random()-0.5);
     for(const key of keys.slice(0,3)){
       const w=PROP_W[key]||1;
@@ -4245,12 +4245,12 @@
   function drawSiteBorder(){
     const k=siteLook(), H=BORDER_IMG[k+'H'], V=BORDER_IMG[k+'V'];
     if(!imgReady(H)||!imgReady(V)){ drawSiltFence(); return; }
-    const vw=V.width/2, hh=H.height/2, sh=Math.min(V.height, VIEW_H*2);
+    const vw=V.width/2, hh=H.height/2, y0=TILE+3, y1=VIEW_H-hh+6, sh=(y1-y0)*2;
     BORDER_FLIP[k].forEach((flip,side)=>{
       const x=side?VIEW_W-vw:0;
       ctx.save();
-      if(flip){ ctx.translate(x+vw,0); ctx.scale(-1,1); ctx.drawImage(V,0,0,V.width,sh,0,0,vw,sh/2); }
-      else ctx.drawImage(V,0,0,V.width,sh,x,0,vw,sh/2);
+      if(flip){ ctx.translate(x+vw,0); ctx.scale(-1,1); ctx.drawImage(V,0,0,V.width,sh,0,y0,vw,sh/2); }
+      else ctx.drawImage(V,0,0,V.width,sh,x,y0,vw,sh/2);
       ctx.restore();
     });
     const w=Math.min(H.width, VIEW_W*2);
