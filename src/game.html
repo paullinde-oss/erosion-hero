@@ -892,6 +892,7 @@
   const UP={cars:SPRITE_SRC.up.cars.map(sized), truck:sized(SPRITE_SRC.up.truck)};
   ['house1','house2','house3','tree','bush','deck'].forEach(k=>{ UP[k]=sized(SPRITE_SRC.up[k]); });
   ['bush','flowerBush','tree','picket','privacy','mailbox'].forEach(k=>{ NB[k]=sized(SPRITE_SRC.nb[k]); });
+  const SKY_IMG={clouds:mkImg(SPRITE_SRC.sky.clouds), horizon:mkImg(SPRITE_SRC.sky.horizon)};
   const BIKE=sized(SPRITE_SRC.bikeInspector), BMP_TRUCK=sized(SPRITE_SRC.bmpTruck);
   const SITE5={}; Object.keys(SPRITE_SRC.site5).forEach(k=>{ SITE5[k]=sized(SPRITE_SRC.site5[k]); });
   IMAGES.basinDonut=mkImg(SPRITE_SRC.basinProtected);
@@ -1970,6 +1971,7 @@
     }
     const lvl=LEVELS[levelIdx];
     if(state==='PLAYING' && lvl && lvl.type==='yard' && rainProgress>0.82 && Math.random()<dt*0.25){ lightning=1; setTimeout(sfx.thunder,250); }
+    if(state==='PLAYING' && lvl && lvl.type==='road' && lvl.name==='MAIN STREET' && Math.random()<dt*0.05){ lightning=0.6; setTimeout(sfx.thunder,400); }   // distant storm over Main Street
   }
 
   // =====================================================================
@@ -4551,8 +4553,27 @@
     for(const o of heroObjs()) if(o.sayT>0 && o.say) drawSpeech(o.say, o.x+o.w/2, o.y+o.h-HERO_H-3, o.y+o.h+4, '#e4f6ff');
   }
 
+  // Main Street sky: storm clouds drift slowly, the far horizon scrolls a little faster (parallax).
+  // The horizon tile alternates with its mirror image so the steeple and water tower don't repeat as often.
+  function drawStreetSky(){
+    const c=SKY_IMG.clouds, h=SKY_IMG.horizon;
+    if(!(c.complete&&c.naturalWidth&&h.complete&&h.naturalWidth)) return false;
+    const cw=Math.round(c.naturalWidth/2), ch=Math.round(c.naturalHeight/2);
+    const co=Math.round((worldScroll*0.05+performance.now()/1000*1.5)%cw);
+    const clouds=()=>{ for(let x=-co; x<VIEW_W; x+=cw) ctx.drawImage(c, Math.round(x), 0, cw, ch); };
+    clouds();
+    if(lightning>0){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=lightning*0.7; clouds(); ctx.restore(); }
+    const hw=Math.round(h.naturalWidth/2), hh=Math.round(h.naturalHeight/2), hy=31-hh, ho=Math.round((worldScroll*0.15)%(hw*2));
+    for(let i=0, x=-ho; x<VIEW_W; i++, x+=hw){
+      const X=Math.round(x);
+      if(i%2){ ctx.save(); ctx.translate(X+hw,0); ctx.scale(-1,1); ctx.drawImage(h,0,hy,hw,hh); ctx.restore(); }
+      else ctx.drawImage(h, X, hy, hw, hh);
+    }
+    return true;
+  }
   function drawRoad(){
-    // sky + far skyline
+    if(!drawStreetSky()){
+    // sky + far skyline (fallback until the sky art has loaded)
     const sky=ctx.createLinearGradient(0,0,0,50);
     sky.addColorStop(0,'#0e1720'); sky.addColorStop(1,'#2a3d4c');
     ctx.fillStyle=sky; ctx.fillRect(0,0,VIEW_W,50);
@@ -4560,6 +4581,7 @@
     for(const s of skyline) ctx.fillRect(Math.round(s.x), 50-s.h, Math.ceil(s.w), s.h);
     ctx.fillStyle='rgba(255,220,120,.35)';
     for(const s of skyline){ const h=hash2(Math.round(s.w*10),Math.round(s.h)); if(h%3===0) ctx.fillRect(Math.round(s.x)+3, 50-s.h+5, 1, 1); }
+    }
     drawNeighborhoodTop();
     ctx.fillStyle='rgba(12,20,40,.16)'; ctx.fillRect(0,0,VIEW_W,NB_WALK_Y);   // overcast storm light
     // top sidewalk
