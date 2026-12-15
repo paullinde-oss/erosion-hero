@@ -36,7 +36,7 @@ FACE_BOX = {"oprah": (0.22, 0.29, 0.78, 0.85)}  # her portrait has a speech bubb
 def uri(img):
     b = io.BytesIO(); img.save(b, "PNG"); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 def ending_uri(cid):
-    hq = root / "art" / "endings_hq" / f"{cid}.png"
+    hq = root / "art" / "hq" / f"ending_{cid}.jpg"
     if hq.exists():
         im = Image.open(hq).convert("RGB")
         if im.width > 1024: im = im.resize((1024, round(im.height * 1024 / im.width)), Image.LANCZOS)
@@ -71,8 +71,11 @@ def key_out(img, strict=False, green=False):
 out = []
 for cid, name, line in CREW:
     d = root / "art" / "crew" / cid
-    w = [Image.open(d / "walk" / f"frame{i}.png") for i in range(1, 9)]
-    lay = [Image.open(d / "lay" / f"frame{i}.png") for i in range(1, 5)]
+    # full-size re-cuts (tools/cut_hq.py, 4x) win over the old 2x Canva-preview frames
+    wd = d / "walk4" if (d / "walk4").exists() else d / "walk"
+    ld, lk = (d / "lay4", 4) if (d / "lay4").exists() else (d / "lay", 2)
+    w = [Image.open(wd / f"frame{i}.png") for i in range(1, 9)]
+    lay = [Image.open(ld / f"frame{i}.png") for i in range(1, 5)]
     por = key_out(Image.open(root / "art" / "canva" / f"portrait_{cid}_raw.png"), cid in PINK_OUTFITS, cid in GREEN_SCREEN)
     por = por.crop(por.getbbox())
     side = max(por.size); sq = Image.new("RGBA", (side, side)); sq.alpha_composite(por, ((side - por.width) // 2, side - por.height))
@@ -84,12 +87,12 @@ for cid, name, line in CREW:
         "portrait": uri(portrait), "face": uri(face),
         # "A Job Well Done" ending: this hero at the bar with the Inspector (art/canva/ending_<id>_raw.png).
         # Franchise characters (and anyone without a scene) get ending_generic: the Inspector's toast.
-        # Full-size originals in art/endings_hq/<id>.png win over the 200px Canva previews.
+        # Full-size originals in art/hq/ending_<id>.jpg win over the 200px Canva previews.
         "ending": ending_uri(cid),
         "down": {"idle": uri(w[0]), "walk": [uri(w[0]), uri(w[1]), uri(w[0]), uri(w[2])]},
         "up": {"idle": uri(w[3]), "walk": [uri(w[3]), uri(w[4]), uri(w[3]), uri(ImageOps.mirror(w[4]))]},
         "side": {"idle": uri(w[5]), "walk": [uri(w[6]), uri(w[5]), uri(w[7]), uri(w[5])]},
-        "lay": {k: {"src": uri(im), "w": im.width / 2, "h": im.height / 2} for k, im in zip(["down", "up", "right", "left"], lay)},
+        "lay": {k: {"src": uri(im), "w": im.width / lk, "h": im.height / lk} for k, im in zip(["down", "up", "right", "left"], lay)},
     })
 (root / "src" / "hero_sprites.js").write_text("// Playable crew (Canva art), packed by tools/build_crew.py\nconst CREW_SRC = " + json.dumps(out) + ";\nconst HERO_SRC = CREW_SRC[0];\n")
 print("crew:", ", ".join(c[1] for c in CREW))

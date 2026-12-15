@@ -5266,7 +5266,7 @@
   window.__erosionHero={
     get state(){ return state; }, get score(){ return score; }, get lives(){ return lives; },
     get level(){ return levelIdx; }, get accuracy(){ return curtainAccuracy; },
-    jump(i){ startGame(i); }, ending(){ showEnding(); }, setProgress(p){ rainProgress=p; },
+    jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, setProgress(p){ rainProgress=p; },
     erodeAll(){ erosionTiles.forEach(t=>{ if(t.state==='dormant'){ t.state='active'; t.timer=99; } }); },
     get boat(){ const l=LEVELS[levelIdx]; const bx=player.x+player.w/2, by=player.y+player.h/2; if(l.type!=='curtain') return {x:bx,y:by,target:null}; const h=cLocal(l,bx,by); return {x:bx, y:by, a:h.a, c:h.c, target:curtainPathC(h.a,l), dir:l.dir}; },
     place(c,r){ player.x=c*TILE+3; player.y=r*TILE+3; },
