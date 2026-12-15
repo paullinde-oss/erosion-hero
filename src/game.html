@@ -895,6 +895,7 @@
   const withShadow=sp=>{ sp.shadow=document.createElement('canvas'); const fill=()=>{ const c=sp.shadow; c.width=sp.img.naturalWidth; c.height=sp.img.naturalHeight;
     const x=c.getContext('2d'); x.drawImage(sp.img,0,0); x.globalCompositeOperation='source-in'; x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height); sp.shadowReady=true; };
     if(sp.img.complete&&sp.img.naturalWidth) fill(); else sp.img.addEventListener('load',fill); return sp; };
+  UP.cars.forEach(withShadow);   // top-down cars cast their own silhouette too
   UP.houses=SPRITE_SRC.up.houses.map(d=>({left:withShadow(sized(d.L)), right:withShadow(sized(d.R))}));
   ['bush','flowerBush','tree','picket','privacy','mailbox'].forEach(k=>{ NB[k]=sized(SPRITE_SRC.nb[k]); });
   const SKY_IMG={clouds:mkImg(SPRITE_SRC.sky.clouds), horizon:mkImg(SPRITE_SRC.sky.horizon)};
@@ -4798,7 +4799,7 @@
     // lots: driveway to the sidewalk, house roof, trees and bushes in the gaps
     for(const side of ['left','right']) for(const l of upLots[side]){
       const H=l.house, y=Math.round(l.y), left=side==='left';
-      const hx=left?3:VIEW_W-3-H.w;
+      const hx=left?VR_L-VR_WALK-9-H.w:VR_R+VR_WALK+9;   // big roofs hug the sidewalk; the back of the lot runs off-screen
       const dy0=y+Math.round(H.h*0.55), dh=12;
       ctx.fillStyle='#a7a398';
       if(left) ctx.fillRect(hx+H.w-2, dy0, VR_L-VR_WALK-(hx+H.w-2), dh); else ctx.fillRect(VR_R+VR_WALK, dy0, hx+2-(VR_R+VR_WALK), dh);
@@ -4807,7 +4808,7 @@
       if(H.shadowReady){ ctx.globalAlpha=0.3; ctx.drawImage(H.shadow, hx+2, y+3, H.w, H.h); ctx.globalAlpha=1; }   // roof shadow
       ctx.drawImage(H.img, hx, y, H.w, H.h);
       const gy=y+H.h;
-      if(l.tree){ const t=UP.tree, k=0.62; ctx.drawImage(t.img, left?hx+2:hx+H.w-t.w*k-2, gy+(l.gap-t.h*k)/2, t.w*k, t.h*k); }
+      if(l.tree){ const t=UP.tree, k=0.62; ctx.drawImage(t.img, left?hx+H.w-t.w*k-2:hx+2, gy+(l.gap-t.h*k)/2, t.w*k, t.h*k); }
       if(l.bush){ const b=UP.bush; ctx.drawImage(b.img, left?VR_L-VR_WALK-b.w-1:VR_R+VR_WALK+1, dy0+dh+2, b.w, b.h); }
     }
     // sidewalks with seams
@@ -4859,7 +4860,8 @@
     for(const it of items){
       if(it.hero){ drawHeroP(it.p); continue; }
       const o=it.o, ox=Math.round(o.x), oy=Math.round(o.y);
-      ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(ox+2, oy+3, o.w, o.h);
+      if(o.sprite.shadowReady){ ctx.globalAlpha=0.3; ctx.drawImage(o.sprite.shadow, ox+2, oy+3, o.w, o.h); ctx.globalAlpha=1; }
+      else { ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(ox+2, oy+3, o.w, o.h); }
       // headlight beams ahead of each car
       ctx.fillStyle='rgba(255,240,170,.16)';
       if(o.dir==='down'){ ctx.beginPath(); ctx.moveTo(ox+3,oy+o.h); ctx.lineTo(ox-3,oy+o.h+22); ctx.lineTo(ox+o.w+3,oy+o.h+22); ctx.lineTo(ox+o.w-3,oy+o.h); ctx.fill(); }
