@@ -3274,6 +3274,7 @@
   // the 16' roll pickup: one at a time, dropped on open grass away from the crew; walk over it to grab it
   function updateRoll16(dt){
     const heroes=heroObjs();
+    for(const o of heroes) if(o.sayT>0) o.sayT=Math.max(0,o.sayT-dt);   // hero speech bubbles count down every frame
     if(!roll16){
       if(heroes.some(o=>o.has16)) return;
       roll16Timer-=dt;
@@ -3291,7 +3292,6 @@
       sfx.blip();
       return;
     }
-    for(const o of heroes) if(o.sayT>0) o.sayT=Math.max(0,o.sayT-dt);
     roll16.t+=dt;
     for(const o of heroes){
       if(o.has16 || (coop && P.find(p=>p.o===o && p.out))) continue;
@@ -3317,7 +3317,7 @@
     chief:["ROLL\nOUT!"], brett:["GAME\nTIME!"], doug:["LET'S\nROLL!"]
   };
   function heroOf(o){ return coop ? (P.find(p=>p.o===o)||{}).hero : HERO; }
-  function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.6+(o.say.split('\n').length-1)*0.6; }
+  function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.0; }
   function drawRoll16(c, x, y, sc, label, t){
     c.save(); c.translate(x,y); c.scale(sc,sc);
     c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,11,2.2,0,0,Math.PI*2); c.fill();
