@@ -37,10 +37,12 @@ def uri(img):
     b = io.BytesIO(); img.save(b, "PNG"); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 def ending_uri(cid):
     hq = root / "art" / "hq" / f"ending_{cid}.jpg"
+    if not hq.exists() and not (root / "art" / "canva" / f"ending_{cid}_raw.png").exists():
+        hq = root / "art" / "hq" / "ending_generic.jpg"   # no scene of their own: the Inspector's toast
     if hq.exists():
         im = Image.open(hq).convert("RGB")
         if im.width > 1024: im = im.resize((1024, round(im.height * 1024 / im.width)), Image.LANCZOS)
-        b = io.BytesIO(); im.save(b, "JPEG", quality=90); return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+        b = io.BytesIO(); im.save(b, "JPEG", quality=84); return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
     f = next(f for f in (root / "art" / "canva" / f"ending_{cid}_raw.png", root / "art" / "canva" / "ending_generic_raw.png") if f.exists())
     return uri(Image.open(f).convert("RGB"))
 PINK_OUTFITS = {"taylor"}
