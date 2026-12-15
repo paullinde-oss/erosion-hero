@@ -35,6 +35,8 @@ CREW = [  # id, name, line shown on the select screen
 FACE_BOX = {"oprah": (0.22, 0.29, 0.78, 0.85)}  # her portrait has a speech bubble up top
 def uri(img):
     b = io.BytesIO(); img.save(b, "PNG"); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+def webp(img):
+    b = io.BytesIO(); img.save(b, "WEBP", quality=88, method=6); return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
 def ending_uri(cid):
     hq = root / "art" / "hq" / f"ending_{cid}.jpg"
     if not hq.exists() and not (root / "art" / "canva" / f"ending_{cid}_raw.png").exists():
@@ -78,15 +80,21 @@ for cid, name, line in CREW:
     ld, lk = (d / "lay4", 4) if (d / "lay4").exists() else (d / "lay", 2)
     w = [Image.open(wd / f"frame{i}.png") for i in range(1, 9)]
     lay = [Image.open(ld / f"frame{i}.png") for i in range(1, 5)]
-    por = key_out(Image.open(root / "art" / "canva" / f"portrait_{cid}_raw.png"), cid in PINK_OUTFITS, cid in GREEN_SCREEN)
+    hqp = d / "portrait.png"   # full-size original keyed by tools/cut_portraits.py
+    por = Image.open(hqp).convert("RGBA") if hqp.exists() else \
+          key_out(Image.open(root / "art" / "canva" / f"portrait_{cid}_raw.png"), cid in PINK_OUTFITS, cid in GREEN_SCREEN)
     por = por.crop(por.getbbox())
     side = max(por.size); sq = Image.new("RGBA", (side, side)); sq.alpha_composite(por, ((side - por.width) // 2, side - por.height))
-    portrait = sq.resize((128, 128), Image.LANCZOS)
     fb = FACE_BOX.get(cid, (0.12, 0, 0.88, 0.76))
-    face = sq.crop(tuple(side * f for f in fb)).resize((48, 48), Image.LANCZOS)
+    if hqp.exists():   # sharp at booth-TV size; WebP keeps the file small (CSS draws webp smooth, not pixelated)
+        portrait = webp(sq.resize((512, 512), Image.LANCZOS))
+        face = webp(sq.crop(tuple(side * f for f in fb)).resize((160, 160), Image.LANCZOS))
+    else:
+        portrait = uri(sq.resize((128, 128), Image.LANCZOS))
+        face = uri(sq.crop(tuple(side * f for f in fb)).resize((48, 48), Image.LANCZOS))
     out.append({
         "id": cid, "name": name, "line": line,
-        "portrait": uri(portrait), "face": uri(face),
+        "portrait": portrait, "face": face,
         # "A Job Well Done" ending: this hero at the bar with the Inspector (art/canva/ending_<id>_raw.png).
         # Franchise characters (and anyone without a scene) get ending_generic: the Inspector's toast.
         # Full-size originals in art/hq/ending_<id>.jpg win over the 200px Canva previews.

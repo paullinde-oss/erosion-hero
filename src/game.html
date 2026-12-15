@@ -379,6 +379,7 @@
   .cs-grid.tall{ --cs:30; }
   .cs-cell{ position:relative; width:calc(var(--u)*var(--cs)); height:calc(var(--u)*var(--cs)); background:#6f8fe0; border:calc(var(--u)*1) solid #c9dcff; box-shadow:0 0 0 calc(var(--u)*1) var(--ink); cursor:pointer; padding:0; }
   .cs-cell img{ width:100%; height:100%; image-rendering:pixelated; display:block; }
+  img[src^="data:image/webp"]{ image-rendering:auto !important; }   /* full-size portraits: smooth downscale */
   .cs-cell.sel{ outline:calc(var(--u)*2) solid #ff3a1a; outline-offset:calc(var(--u)*1); animation:csBlink .5s steps(1) infinite; }
   .cs-cell.sel::after{ content:'1P'; position:absolute; top:0; left:0; font-size:calc(var(--u)*7); line-height:1; padding:calc(var(--u)*1.5) calc(var(--u)*2); background:#ff3a1a; color:#fff; }
   .cs-cell.empty{ display:flex; align-items:center; justify-content:center; background:#16206a; border-style:dashed; color:#5a6cb8; font-size:calc(var(--u)*16); }
@@ -5266,7 +5267,7 @@
   window.__erosionHero={
     get state(){ return state; }, get score(){ return score; }, get lives(){ return lives; },
     get level(){ return levelIdx; }, get accuracy(){ return curtainAccuracy; },
-    jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, setProgress(p){ rainProgress=p; },
+    jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, charsel(id){ HERO=CREW.find(c=>c.id===id)||HERO; openCharSelect(); }, setProgress(p){ rainProgress=p; },
     erodeAll(){ erosionTiles.forEach(t=>{ if(t.state==='dormant'){ t.state='active'; t.timer=99; } }); },
     get boat(){ const l=LEVELS[levelIdx]; const bx=player.x+player.w/2, by=player.y+player.h/2; if(l.type!=='curtain') return {x:bx,y:by,target:null}; const h=cLocal(l,bx,by); return {x:bx, y:by, a:h.a, c:h.c, target:curtainPathC(h.a,l), dir:l.dir}; },
     place(c,r){ player.x=c*TILE+3; player.y=r*TILE+3; },
