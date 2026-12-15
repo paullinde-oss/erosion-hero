@@ -53,7 +53,7 @@ After PRESS START, players pick **1 PLAYER** or **2 PLAYERS** (Public then picks
 ## Edit the leaderboard (operator menu)
 Helmet → PIN → **LEADERBOARD → EDIT** lists the top 20 of the board for the current event mode. Move to a score and press **A** twice (the row turns red and reads "A = YES") to delete it. Moving away cancels. **B** or CLOSE goes back.
 - **Conference board:** deletes from this laptop right away, with a controller only.
-- **Online board:** deleting needs the admin sign-in (Firebase email + password, typed on a keyboard, once per device; SIGN OUT is on the same screen). Scores still waiting to upload from this device delete without signing in. The PIN alone can't delete online scores, because the Firestore rules decide who can.
+- **Online board:** deleting needs the admin sign-in (Firebase email + password, typed on a keyboard, once per device; SIGN OUT is on the same screen). The device remembers the email after the first sign-in, so later sign-ins only ask for the password. Scores still waiting to upload from this device delete without signing in. The PIN alone can't delete online scores, because the Firestore rules decide who can.
 
 One-time Firebase setup for online deletes:
 1. Firebase console → **Authentication** → Get started → Sign-in method → **Email/Password** → Enable.

@@ -1723,7 +1723,7 @@
   };
   // Operator sign-in for deleting ONLINE scores (Firebase Authentication, email + password, REST).
   // The PIN only hides the menu; the Firestore rules decide who may delete, by this account's uid.
-  const ADMIN_KEY='erosionHeroAdmin_v1';
+  const ADMIN_KEY='erosionHeroAdmin_v1', ADMIN_EMAIL_KEY='erosionHeroAdminEmail_v1';   // the email is remembered on this device (kept after SIGN OUT), never written into the page
   const Admin={
     get(){ return readJson(ADMIN_KEY,null); },
     async signIn(email, password){
@@ -1731,6 +1731,7 @@
         {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email, password, returnSecureToken:true})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(((j.error&&j.error.message)||('SIGN-IN FAILED '+r.status)).replace(/_/g,' '));
+      writeJson(ADMIN_EMAIL_KEY, j.email||email);
       writeJson(ADMIN_KEY, {email:j.email, uid:j.localId, refresh:j.refreshToken, id:j.idToken, exp:Date.now()+(+j.expiresIn||3600)*1000-60000});
     },
     async token(){
@@ -4205,7 +4206,11 @@
       const keep=menuFocus; await renderEditBoard(); menuFocus=keep; refreshFocus();
     }catch(err){
       ebArmed=-1; ebLabels();
-      if(err.message==='SIGNIN'){ $('ebSign').classList.remove('hidden'); $('ebMsg').textContent='SIGN IN WITH THE ADMIN ACCOUNT TO DELETE ONLINE SCORES (KEYBOARD)'; $('ebEmail').focus(); }
+      if(err.message==='SIGNIN'){
+        const em=readJson(ADMIN_EMAIL_KEY,'');   // signed in here before: email filled in, just the password
+        $('ebSign').classList.remove('hidden'); if(em && !$('ebEmail').value) $('ebEmail').value=em;
+        $('ebMsg').textContent=em?'ENTER THE ADMIN PASSWORD TO DELETE ONLINE SCORES (ONCE ON THIS DEVICE)':'SIGN IN WITH THE ADMIN ACCOUNT TO DELETE ONLINE SCORES (ONCE ON THIS DEVICE)';
+        (em?$('ebPass'):$('ebEmail')).focus(); }
       else { sfx.warn(); $('ebMsg').textContent=err.message; }
     }
   }
