@@ -1069,7 +1069,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     for(const p of props.slice().sort((a,b)=>a.r-b.r)){
       const vs=PROP_VAR[p.key], spv=vs&&vs[p.v], img=spv?spv.img:PROP_IMG[p.key]; if(!imgReady(img)) continue;
       const w=spv?spv.w:img.width/2, h=spv?spv.h:img.height/2, cx=p.c*TILE+p.w*TILE/2, by=p.r*TILE+TILE-1;
-      ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, by-1, w*0.36, 2, 0, 0, Math.PI*2); ctx.fill();   // soft ground shadow
+      ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx, by-2, w*0.48, 2.5, 0, 0, Math.PI*2); ctx.fill();   // ground shadow tucked under the base
       ctx.drawImage(img, Math.round(cx-w/2), Math.round(by-h), w, h);
     }
   }
@@ -3468,8 +3468,12 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
   function heroOf(o){ return coop ? (P.find(p=>p.o===o)||{}).hero : HERO; }
   function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.0; }
   function drawRoll16(c, x, y, sc, label, t){
+    // a pickup (label on) floats: it bobs a few px over the grass and its dark shadow shrinks as it rises
+    const lift=label ? 3.5+1.5*Math.sin((t||0)*3) : 0;
     c.save(); c.translate(x,y); c.scale(sc,sc);
-    c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,19,2,0,0,Math.PI*2); c.fill();
+    const k=label ? 1-lift*0.06 : 1;
+    c.fillStyle=`rgba(0,0,0,${label?0.42-lift*0.03:0.3})`; c.beginPath(); c.ellipse(0,0,17*k,2.2*k,0,0,Math.PI*2); c.fill();
+    c.translate(0,-lift);
     if(imgReady(IMAGES.roll16)) c.drawImage(IMAGES.roll16,-20,-8.5,40,8);   // long, skinny jute roll
     else {
       c.fillStyle='#0d0b08'; c.fillRect(-11,-10,19,9);                     // outline
@@ -3486,8 +3490,8 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     }
     c.restore();
     if(label){   // label stays full size whatever the roll's scale
-      const lx=Math.round(x), by=Math.round(y-9*sc-3)+Math.round(Math.sin((t||0)*5));
-      c.save(); c.font='5px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
+      const lx=Math.round(x), by=Math.round(y-(9+lift)*sc-2);
+      c.save(); c.font='4px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
       c.fillStyle='#0d0b08'; for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]]) c.fillText("16' ROLL",lx+dx,by+dy);
       c.fillStyle='#7fe0ff'; c.fillText("16' ROLL",lx,by);
       c.restore();
@@ -4701,8 +4705,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     drawTiles();
     drawErosion();
     drawSlopeHints();
-    if(roll16){ const g=0.5+0.5*Math.sin(gameTime*6); ctx.fillStyle=`rgba(127,224,255,${0.18+0.18*g})`; ctx.beginPath(); ctx.ellipse(roll16.x, roll16.y-1, 10, 3, 0, 0, Math.PI*2); ctx.fill();
-      drawRoll16(ctx, roll16.x, roll16.y, ROLL16_SC, true, gameTime); }
+    if(roll16) drawRoll16(ctx, roll16.x, roll16.y, ROLL16_SC, true, gameTime);
     eachInsp(()=>drawSightline());
     // depth sort the characters
     const items=(coop?P.filter(p=>!p.out):[null]).map(p=>({b:(p?p.o:player).y+(p?p.o:player).h, p}));
