@@ -14,6 +14,13 @@ root = pathlib.Path(__file__).resolve().parent.parent; HQ = root / "art" / "hq"
 
 def mask_of(a):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    c = a[:20, :20].reshape(-1, 3).mean(0)
+    if c[1] > c[0] + 60 and c[1] > c[2] + 60:   # green screen (sheets with pink or magenta outfits)
+        bg = (g > 140) & (g - r > 70) & (g - b > 70)
+        m = nd.binary_opening(~bg, iterations=2)
+        for _ in range(3):
+            edge = m & ~nd.binary_erosion(m); m &= ~(edge & (g - np.maximum(r, b) > 40))
+        return m
     bg = (r > 170) & (b > 170) & (g < 120) & (np.abs(r - b) < 70)
     m = nd.binary_opening(~bg, iterations=2)
     for _ in range(3):   # peel magenta-tinted fringe off the cut edge
