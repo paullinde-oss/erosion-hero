@@ -369,20 +369,44 @@
   .cs-head{ font-size:calc(var(--u)*12); color:var(--hazard); text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink), calc(var(--u)*2) calc(var(--u)*2) 0 #8a2a08; }
   .cs-body{ display:flex; gap:calc(var(--u)*8); width:100%; flex:1; align-items:stretch; }
   .cs-hero{ flex:0 0 calc(var(--u)*112); display:flex; flex-direction:column; align-items:center; gap:calc(var(--u)*4); }
+  .cs-hero-txt{ display:flex; flex-direction:column; align-items:center; gap:calc(var(--u)*4); }
   .cs-portrait{ width:calc(var(--u)*108); height:calc(var(--u)*108); background:radial-gradient(circle at 50% 40%,#3a5ad8 0%,#1d2f8a 70%); border:calc(var(--u)*2) solid #9fc0ff; box-shadow:0 0 0 calc(var(--u)*1) var(--ink); display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
   .cs-portrait img{ width:100%; height:100%; image-rendering:pixelated; animation:csIn .25s ease-out; }
   @keyframes csIn{ from{ transform:translateX(calc(var(--u)*-18)); opacity:.2; } }
   .cs-name{ font-size:calc(var(--u)*16); color:#fff3c4; text-shadow:calc(var(--u)*2) calc(var(--u)*2) 0 #b1291f, calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); }
-  .cs-line{ font-size:calc(var(--u)*6); line-height:1.7; color:#dfe8ff; text-align:center; min-height:3.4em; }
+  .cs-line{ font-size:calc(var(--u)*4.5); line-height:1.6; color:#f2f6ff; text-align:center; min-height:4.8em; text-shadow:calc(var(--u)*.5) calc(var(--u)*.5) 0 var(--ink); }
   .cs-right{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(var(--u)*6); }
-  .cs-grid{ --cs:38; display:grid; grid-template-columns:repeat(6, calc(var(--u)*(var(--cs) - 4) / 2)); gap:calc(var(--u)*4); }
-  .cs-grid.tall{ --cs:30; }
+  .cs-grid{ --cs:38; --cols:3; --g:4; display:grid; grid-template-columns:repeat(var(--cols), calc(var(--u)*var(--cs))); gap:calc(var(--u)*var(--g)); }
+  /* the grid grows in place as heroes unlock: 3x2 crew -> 6x3 -> 7x3. Unlocked, the page turns:
+     hero (or both players) across the top, the full grid underneath, so the tiles stay big */
+  #charScreen.t1 .cs-grid{ --cs:30; --cols:6; --g:4; }
+  #charScreen.t2 .cs-grid{ --cs:28; --cols:7; --g:3.5; }
+  #charScreen:is(.t1,.t2){ gap:calc(var(--u)*3); padding-top:calc(var(--u)*6); }
+  #charScreen:is(.t1,.t2) .cs-body{ display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr; gap:calc(var(--u)*5) calc(var(--u)*8); }
+  #charScreen:is(.t1,.t2) .cs-hero{ grid-column:1 / 3; grid-row:1; flex-direction:row; justify-content:center; gap:calc(var(--u)*6); }
+  #charScreen:is(.t1,.t2) .cs-portrait{ flex:0 0 auto; width:calc(var(--u)*62); height:calc(var(--u)*62); }
+  #charScreen:is(.t1,.t2) .cs-name{ font-size:calc(var(--u)*14); }
+  #charScreen:is(.t1,.t2) .cs-hero-txt{ flex:0 1 calc(var(--u)*150); display:flex; flex-direction:column; align-items:flex-start; gap:calc(var(--u)*3); }
+  #charScreen:is(.t1,.t2) .cs-line{ text-align:left; min-height:0; }
+  #charScreen:is(.t1,.t2) .cs-right{ grid-column:1 / 3; grid-row:2; justify-content:flex-start; gap:calc(var(--u)*4); }
+  #charScreen:is(.t1,.t2) .cs-cell.sel::after{ font-size:calc(var(--u)*5); padding:calc(var(--u)*1) calc(var(--u)*1.5); }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k0{ grid-column:1; grid-row:1; }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k1{ grid-column:2; grid-row:1; }
+  #charScreen.duo:is(.t1,.t2) .cs-side{ width:auto; display:grid; grid-template-columns:auto 1fr; grid-auto-rows:min-content; column-gap:calc(var(--u)*4); row-gap:calc(var(--u)*1.5); align-items:start; }
+  #charScreen.duo:is(.t1,.t2) .side-por{ grid-column:1; grid-row:1 / 6; width:calc(var(--u)*52); height:calc(var(--u)*52); }
+  #charScreen.duo:is(.t1,.t2) .cs-side > :not(.side-por){ grid-column:2; text-align:left; justify-self:start; }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k1{ grid-template-columns:1fr auto; }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k1 .side-por{ grid-column:2; }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k1 > :not(.side-por){ grid-column:1; text-align:right; justify-self:end; }
+  #charScreen.duo:is(.t1,.t2) .side-line{ min-height:0; }
+  #charScreen.duo:is(.t1,.t2) .side-tag br{ display:none; }
   .cs-cell{ position:relative; width:calc(var(--u)*var(--cs)); height:calc(var(--u)*var(--cs)); background:#6f8fe0; border:calc(var(--u)*1) solid #c9dcff; box-shadow:0 0 0 calc(var(--u)*1) var(--ink); cursor:pointer; padding:0; }
   .cs-cell img{ width:100%; height:100%; image-rendering:pixelated; display:block; }
   img[src^="data:image/webp"]{ image-rendering:auto !important; }   /* full-size portraits: smooth downscale */
   .cs-cell.sel{ outline:calc(var(--u)*2) solid #ff3a1a; outline-offset:calc(var(--u)*1); animation:csBlink .5s steps(1) infinite; }
   .cs-cell.sel::after{ content:'1P'; position:absolute; top:0; left:0; font-size:calc(var(--u)*7); line-height:1; padding:calc(var(--u)*1.5) calc(var(--u)*2); background:#ff3a1a; color:#fff; }
   .cs-cell.empty{ display:flex; align-items:center; justify-content:center; background:#16206a; border-style:dashed; color:#5a6cb8; font-size:calc(var(--u)*16); }
+  .cs-wide span{ text-align:center; line-height:1.35; }
   .cs-wide{ position:relative; height:calc(var(--u)*16); display:flex; align-items:center; justify-content:center; gap:calc(var(--u)*3); font:inherit; font-size:calc(var(--u)*5); white-space:nowrap; color:var(--ink); background:linear-gradient(180deg,#ffe066,#e8b923); border:calc(var(--u)*1) solid #fff3c4; box-shadow:0 0 0 calc(var(--u)*1) var(--ink); cursor:pointer; padding:0; }
   .cs-wide:not(.locked) .cs-ico path{ fill:#3a2a08; }
   .cs-wide:not(.locked) .cs-ico path.hole{ fill:#ffd23a; }
@@ -411,7 +435,7 @@
   #charScreen.duo .cs-wide{ font-size:calc(var(--u)*4.5); gap:calc(var(--u)*2); }
   #charScreen.duo .cs-side{ display:flex; flex:0 0 calc(var(--u)*62); width:calc(var(--u)*62); min-width:0; flex-direction:column; align-items:center; gap:calc(var(--u)*3); overflow:hidden; }
   #charScreen.duo .cs-grid{ --cs:32; }
-  #charScreen.duo .cs-grid.tall{ --cs:27; }
+  #charScreen.duo.t1 .cs-grid{ --cs:30; } #charScreen.duo.t2 .cs-grid{ --cs:28; }
   .side-tag{ font-size:calc(var(--u)*4.5); line-height:1.5; text-align:center; } .cs-side.k0 .side-tag{ color:#ff6a4a; } .cs-side.k1 .side-tag{ color:#6aa8ff; }
   .side-por{ width:calc(var(--u)*62); height:calc(var(--u)*62); background:radial-gradient(circle at 50% 40%,#3a5ad8 0%,#1d2f8a 70%); border:calc(var(--u)*2) solid; box-shadow:0 0 0 calc(var(--u)*1) var(--ink); display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
   .cs-side.k0 .side-por{ border-color:#ff3a1a; } .cs-side.k1 .side-por{ border-color:#3a8dff; }
@@ -419,7 +443,7 @@
   .cs-side.k1 .side-por img{ transform:scaleX(-1); }   /* Player 2 faces inward */
   .side-por .cs-mystery{ font-size:calc(var(--u)*28); } .side-por .cs-ico{ width:calc(var(--u)*34); height:calc(var(--u)*26); }
   .side-name{ font-size:calc(var(--u)*9); color:#fff3c4; text-shadow:calc(var(--u)*1.5) calc(var(--u)*1.5) 0 #b1291f, calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); white-space:nowrap; }
-  .side-line{ font-size:calc(var(--u)*5); line-height:1.6; color:#dfe8ff; text-align:center; min-height:4.8em; }
+  .side-line{ font-size:calc(var(--u)*4); line-height:1.6; color:#f2f6ff; text-align:center; min-height:6.4em; text-shadow:calc(var(--u)*.5) calc(var(--u)*.5) 0 var(--ink); }
   .side-state{ font-size:calc(var(--u)*6); color:#dfe8ff; } .side-state.ready{ color:#5ac24a; }
   .cs-cell.sel1, .cs-wide.sel1{ outline:calc(var(--u)*2) solid #ff3a1a; outline-offset:calc(var(--u)*1); animation:csBlink .5s steps(1) infinite; }
   .cs-cell.sel1::after{ content:'1P'; position:absolute; top:0; left:0; font-size:calc(var(--u)*7); line-height:1; padding:calc(var(--u)*1.5) calc(var(--u)*2); background:#ff3a1a; color:#fff; }
@@ -561,8 +585,8 @@
       <div class="cs-side k0" id="csSide0"></div>
       <div class="cs-hero">
         <div class="cs-portrait" id="csPortrait"></div>
-        <div class="cs-name" id="csName">DARYL</div>
-        <div class="cs-line" id="csLine"></div>
+        <div class="cs-hero-txt"><div class="cs-name" id="csName">DARYL</div>
+        <div class="cs-line" id="csLine"></div></div>
       </div>
       <div class="cs-right">
         <div class="cs-grid" id="csGrid"></div>
@@ -2561,7 +2585,7 @@
   }
   function goTitle(){
     duel=false; stakes=[];
-    state='TITLE'; titleSel='play'; renderTitleSel(); codeUnlocked=false; cheatPos=0;
+    state='TITLE'; titleSel='play'; renderTitleSel(); codeUnlocked=false; cheatPos=0; csTier=0;
     if(CODE_IDS.includes(HERO.id)) HERO=CREW[0];
     hideAll(); show('titleScreen');
     attractIdx=0; attractT=0; setAttract(0);
@@ -2570,26 +2594,30 @@
   }
   // ---------- character select ----------
   // Main crew on the first page; guest stars behind "UNLOCK SECRET HEROES" (operator menu can lock them).
-  const SECRET_IDS=['mike','wayne','oprah','donald','taylor','doug','hogan','tiger','dolly','jim','brett','serena'], SECRET_SLOTS=12, CS_COLS=3;
+  const SECRET_IDS=['mike','wayne','oprah','donald','taylor','doug','hogan','tiger','dolly','jim','brett','serena'];
   // Cheat-code heroes: hidden from the Secret Heroes page until UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT is entered
   // there. They lock again when the game returns to the title, so the next player doesn't see them.
   const CODE_IDS=['ralph','chief','rosie'], CHEAT=['up','up','down','down','left','right','left','right'];
   let codeUnlocked=false, cheatPos=0;
   const KEY_SVG='<svg class="cs-ico" viewBox="0 0 12 7" shape-rendering="crispEdges"><path fill="#ffd23a" d="M1 1h4v1h1v1h6v2h-1v1h-1v-1h-1v1h-1v-1h-3v1h-1v1h-4v-1h-1v-4h1z"/><path class="hole" fill="#1d2f8a" d="M2 3h2v2h-2z"/><path fill="#fff3c4" d="M1 1h4v1h-4z"/></svg>';
   const LOCK_SVG='<svg class="cs-ico" viewBox="0 0 8 9" shape-rendering="crispEdges"><path fill="#9aa6c8" d="M2 0h4v1h1v3h-1v-3h-4v3h-1v-3h1z"/><path fill="#c9ced8" d="M0 4h8v5h-8z"/><path fill="#5a6280" d="M3 5h2v2h-1v1h-1z"/></svg>';
-  let csIdx=0, csPicked=0, csView='crew', csEntries=[];
+  // One grid that grows in place: the crew (tier 0), then + the secret heroes (tier 1), then + the
+  // super duper secret heroes (tier 2). Heroes keep their index as it grows, so cursors stay put.
+  let csIdx=0, csPicked=0, csTier=0, csEntries=[];
+  const CS_COLS_T=[3,6,7];
   const isSecret=c=>SECRET_IDS.includes(c.id)||CODE_IDS.includes(c.id);
+  const csOpen=()=>settings.secretHeroes||duel;
+  const tierOf=c=>CODE_IDS.includes(c.id)?2:SECRET_IDS.includes(c.id)?1:0;
+  function csHeroes(){
+    const h=CREW.filter(c=>!isSecret(c));
+    if(csTier>=1) h.push(...SECRET_IDS.map(id=>crewById(id)).filter(Boolean));
+    if(csTier>=2) h.push(...CODE_IDS.map(id=>crewById(id)).filter(Boolean));
+    return h;
+  }
   function csBuildEntries(){
-    const heroes=csView==='crew' ? CREW.filter(c=>!isSecret(c)) : SECRET_IDS.map(id=>crewById(id)).filter(Boolean);
-    const slots=SECRET_SLOTS+(codeUnlocked?Math.ceil(CODE_IDS.length/CS_COLS)*CS_COLS:0);
-    const at=i=>({r:Math.floor(i/CS_COLS), col:(i%CS_COLS)*2, span:2});
-    const e=heroes.map((c,i)=>Object.assign({kind:'hero', c}, at(i)));
-    if(csView==='secret'){
-      for(let i=heroes.length;i<SECRET_SLOTS;i++) e.push(Object.assign({kind:'empty'}, at(i)));
-      if(codeUnlocked) CODE_IDS.map(id=>crewById(id)).filter(Boolean).forEach((c,k)=>e.push(Object.assign({kind:'hero', c}, at(SECRET_SLOTS+k))));
-    }
-    const rows=Math.ceil(Math.max(heroes.length, csView==='secret'?slots:0)/CS_COLS);
-    e.push({kind:csView==='crew'?'unlock':'back', r:rows, col:0, span:CS_COLS*2});
+    const cols=CS_COLS_T[csTier], heroes=csHeroes();
+    const e=heroes.map((c,i)=>({kind:'hero', c, r:Math.floor(i/cols), col:i%cols, span:1}));
+    if(csTier<2) e.push({kind:csTier===0?'unlock':'unlock2', r:Math.ceil(heroes.length/cols), col:0, span:cols});
     return e;
   }
   const csNav=()=>csEntries.map((e,i)=>i).filter(i=>csEntries[i].kind!=='empty');
@@ -2598,16 +2626,15 @@
     const cell=(e,i)=>{
       const at=`style="grid-row:${e.r+1};grid-column:${e.col+1} / span ${e.span}"`;
       if(e.kind==='hero') return `<button class="cs-cell" data-i="${i}" ${at}><img src="${e.c.face}" alt="${e.c.name}"></button>`;
-      if(e.kind==='empty') return `<div class="cs-cell empty" ${at}>?</div>`;
-      if(e.kind==='back') return `<button class="cs-wide" data-i="${i}" ${at}>&lt; ${coop?'CREW':'BACK TO CREW'}</button>`;
-      return (settings.secretHeroes||duel)
-        ? `<button class="cs-wide" data-i="${i}" ${at}>${KEY_SVG}${coop?'SECRET HEROES':'UNLOCK SECRET HEROES'}</button>`
-        : `<button class="cs-wide locked" data-i="${i}" ${at}>${LOCK_SVG}${coop?'LOCKED':'SECRET HEROES LOCKED'}</button>`;
+      if(e.kind==='unlock2') return `<button class="cs-wide" data-i="${i}" ${at}>${KEY_SVG}<span>UNLOCK SUPER DUPER<br>SECRET HEROES</span></button>`;
+      return csOpen()
+        ? `<button class="cs-wide" data-i="${i}" ${at}>${KEY_SVG}<span>UNLOCK SECRET HEROES</span></button>`
+        : `<button class="cs-wide locked" data-i="${i}" ${at}>${LOCK_SVG}<span>${coop?'LOCKED':'SECRET HEROES LOCKED'}</span></button>`;
     };
     $('csGrid').innerHTML=csEntries.map(cell).join('');
-    $('csGrid').classList.toggle('tall', Math.max(...csEntries.map(e=>e.r))>=4);   // 5 rows (cheat-code heroes): smaller tiles
-    $('csHead').textContent=csView==='crew'?(duel?'STAKES ONLY':coop?'PICK YOUR HEROES':'SELECT YOUR CREW'):'SECRET HEROES';
-    $('charScreen').classList.toggle('secret', csView==='secret');
+    $('charScreen').classList.remove('t0','t1','t2'); $('charScreen').classList.add('t'+csTier);
+    $('csHead').textContent=duel?'STAKES ONLY':coop?'PICK YOUR HEROES':csTier?'SELECT YOUR HERO':'SELECT YOUR CREW';
+    $('charScreen').classList.toggle('secret', csTier>0);
     $('charScreen').classList.remove('p2');
     $('csHelp').innerHTML=coop ? '<b>A</b> READY &middot; <b>B</b> UNDO' : '<b>A</b> SELECT &middot; <b>B</b> BACK';
     $('csGrid').querySelectorAll('[data-i]').forEach(el=>{
@@ -2617,6 +2644,11 @@
       el.addEventListener('mouseenter', ()=>{ const i=+el.dataset.i; if(coop) return; if(i!==csIdx && state==='CHARSEL' && !csPicked){ csIdx=i; renderCharSel(); } });
     });
   }
+  function csMystery(e){
+    if(e.kind==='unlock2') return {ico:KEY_SVG, name:'TOP SECRET', line:'Three more legends hiding in the shed. Press A to meet them.'};
+    return csOpen() ? {ico:KEY_SVG, name:'SECRET', line:'Legends of the game. Press A to meet them.'}
+                    : {ico:LOCK_SVG, name:'LOCKED', line:'Secret heroes are locked for this event.'};
+  }
   function renderCharSel(){
     $('charScreen').classList.toggle('duo', coop);
     if(coop){
@@ -2625,14 +2657,13 @@
         P.forEach((p,k)=>{ el.classList.toggle('sel'+(k+1), i===p.cs.idx); el.classList.toggle('lock'+(k+1), i===p.cs.idx && p.cs.ready); }); });
       P.forEach((p,k)=>{
         const e=csEntries[p.cs.idx]||{kind:'hero'}, c=p.cs.ready?p.hero:(e.kind==='hero'?e.c:null);
-        const open=e.kind==='back'||settings.secretHeroes||duel;
-        const pic=c?`<img src="${c.portrait}" alt="${escapeHtml(c.name)}">`:`<div class="cs-mystery">${e.kind==='back'?'&lt;':open?KEY_SVG:LOCK_SVG}</div>`;
-        const name=c?c.name:e.kind==='back'?'CREW':open?'SECRET':'LOCKED';
-        const line=c?c.line:e.kind==='back'?'Back to the crew.':open?'Legends of the game. Press A to meet them.':'Secret heroes are locked for this event.';
+        const m=csMystery(e);
+        const pic=c?`<img src="${c.portrait}" alt="${escapeHtml(c.name)}">`:`<div class="cs-mystery">${m.ico}</div>`;
+        const name=c?c.name:m.name, line=c?c.line:m.line;
         const key=(c?c.id:e.kind)+'|'+p.cs.ready+'|'+p.src, el=$('csSide'+k);
         if(el.dataset.key===key) return;   // only redraw when it changes, so the slide-in plays once
         el.dataset.key=key;
-        el.innerHTML=`<span class="side-tag">${k+1}P<br>${escapeHtml(srcLabel(p.src))}</span><div class="side-por">${pic}</div><span class="side-name">${escapeHtml(name)}</span><span class="side-line">${escapeHtml(line)}</span><span class="side-state${p.cs.ready?' ready':''}">${p.cs.ready?'READY!':'PICKING...'}</span>`;
+        el.innerHTML=`<span class="side-tag">${k+1}P <br>${escapeHtml(srcLabel(p.src))}</span><div class="side-por">${pic}</div><span class="side-name">${escapeHtml(name)}</span><span class="side-line">${escapeHtml(line)}</span><span class="side-state${p.cs.ready?' ready':''}">${p.cs.ready?'READY!':'PICKING...'}</span>`;
       });
       return;
     }
@@ -2641,24 +2672,29 @@
       $('csPortrait').innerHTML=`<img src="${e.c.portrait}" alt="${e.c.name}">`;
       $('csName').textContent=e.c.name; $('csLine').textContent=e.c.line;
     } else {
-      const open=e.kind==='back'||settings.secretHeroes||duel;
-      $('csPortrait').innerHTML=`<div class="cs-mystery">${e.kind==='back'?'<':open?KEY_SVG:LOCK_SVG}</div>`;
-      $('csName').textContent=e.kind==='back'?'CREW':open?'SECRET':'LOCKED';
-      $('csLine').textContent=e.kind==='back'?'Back to the crew.':open?'Legends of the game. Press A to meet them.':'Secret heroes are locked for this event.';
+      const m=csMystery(e);
+      $('csPortrait').innerHTML=`<div class="cs-mystery">${m.ico}</div>`;
+      $('csName').textContent=m.name; $('csLine').textContent=m.line;
     }
     $('csGrid').querySelectorAll('[data-i]').forEach(el=>{ const i=+el.dataset.i; el.classList.toggle('sel', i===csIdx); el.classList.toggle('picked', i===csIdx && !!csPicked); });
   }
-  function csSetView(v, focus){
-    csView=v; buildCharGrid();
-    csIdx=focus!=null?focus:csNav()[0];
+  // grow the grid one tier; the cursor that pressed the button lands on the first new hero
+  function csGrow(){
+    const first=csHeroes().length;
+    csTier++; if(csTier>=2) codeUnlocked=true;
+    buildCharGrid(); sfx.cover();
+    if(coop){ P.forEach(p=>{ if(p.cs.idx<0 || csEntries[p.cs.idx]?.kind!=='hero' || p.cs.idx>=first) p.cs.idx=first; }); }
+    else csIdx=first;
     renderCharSel();
   }
   function openCharSelect(){
     state='CHARSEL'; csPicked=0;
-    if(isSecret(HERO) && !settings.secretHeroes) HERO=CREW[0];
+    if(isSecret(HERO) && !csOpen()) HERO=CREW[0];
     if(CODE_IDS.includes(HERO.id) && !codeUnlocked) HERO=CREW[0];
-    if(coop){ P.forEach(p=>{ if(isSecret(p.hero) && !(settings.secretHeroes||duel)) p.hero=CREW[0]; if(CODE_IDS.includes(p.hero.id) && !codeUnlocked) p.hero=CREW[0]; }); }
-    csView=(coop?P.every(p=>isSecret(p.hero)):isSecret(HERO))?'secret':'crew'; buildCharGrid();
+    if(coop){ P.forEach(p=>{ if(isSecret(p.hero) && !csOpen()) p.hero=CREW[0]; if(CODE_IDS.includes(p.hero.id) && !codeUnlocked) p.hero=CREW[0]; }); }
+    // open at least as far as the heroes already chosen (and all the way once the code is in)
+    csTier=Math.max(csOpen()?csTier:0, codeUnlocked?2:0, ...(coop?P.map(p=>tierOf(p.hero)):[tierOf(HERO)]));
+    buildCharGrid();
     csIdx=Math.max(0, csEntries.findIndex(e=>e.c===HERO));
     if(coop){
       assignSources(); coopCursorsHome();
@@ -2671,11 +2707,10 @@
   function csActivate(){
     const e=csEntries[csIdx];
     if(e.kind==='hero') return pickChar();
-    if(e.kind==='back'){ sfx.select(); return csSetView('crew', CREW.filter(c=>!isSecret(c)).length); }
-    if(!settings.secretHeroes && !duel){
+    if(!csOpen()){
       sfx.warn(); const el=$('csGrid').querySelector('.cs-wide'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return;
     }
-    sfx.cover(); csSetView('secret');
+    csGrow();
   }
   function pickChar(){
     if(csPicked) return;
@@ -2738,7 +2773,6 @@
       p.cs.idx=nav[Math.min(k,nav.length-1)];
     });
   }
-  function coopView(v, focus){ csView=v; buildCharGrid(); coopCursorsHome(); if(focus!=null) P.forEach(p=>{ if(!p.cs.ready) p.cs.idx=focus; }); renderCharSel(); }
   function coopActivate(p){
     const e=csEntries[p.cs.idx], other=P[1-p.i];
     if(e.kind==='hero'){
@@ -2747,9 +2781,8 @@
       }
       p.hero=e.c; p.cs.ready=true; sfx.cover(); return;
     }
-    if(e.kind==='back'){ sfx.select(); return coopView('crew'); }
-    if(!settings.secretHeroes && !duel){ sfx.warn(); const el=$('csGrid').querySelector('.cs-wide'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
-    sfx.cover(); coopView('secret');
+    if(!csOpen()){ sfx.warn(); const el=$('csGrid').querySelector('.cs-wide'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
+    csGrow();
   }
   function updateCoopSelect(dt){
     if(csPicked){
@@ -2757,10 +2790,10 @@
       csPicked-=dt; if(csPicked<=0){ csPicked=0; HERO=P[0].hero; if(duel) startDuel(); else openControls(); } return;
     }
     assignSources();
-    if(csView==='secret' && !codeUnlocked){   // the cheat code works from either controller
+    if(csTier===1){   // the old cheat code still works too, from either controller
       const dir=['up','down','left','right'].find(d=>pressed[d]);
       if(dir){ cheatPos=(dir===CHEAT[cheatPos])?cheatPos+1:(dir===CHEAT[0]?1:0);
-        if(cheatPos===CHEAT.length){ codeUnlocked=true; cheatPos=0; sfx.cover(); coopView('secret'); return; } }
+        if(cheatPos===CHEAT.length){ cheatPos=0; csGrow(); return; } }
     }
     let changed=false;
     for(const p of P){
@@ -2770,7 +2803,6 @@
         if(j!==p.cs.idx){ p.cs.idx=j; sfx.move(); changed=true; }
         if(m.action||m.start){ coopActivate(p); changed=true; if(state!=='CHARSEL') return; }
         else if(m.back){
-          if(csView==='secret'){ sfx.select(); coopView('crew'); return; }
           if(P.every(q=>!q.cs.ready)){ sfx.select(); if(duel) duelBack(); else openPlayers(); return; }
         }
       } else if(m.back){ p.cs.ready=false; if(p.cs.idx<0) p.cs.idx=csNav()[0]; sfx.select(); changed=true; }   // B changes your mind
@@ -2790,18 +2822,18 @@
     let i=csIdx;
     const inRow=r=>nav.filter(k=>csEntries[k].r===r);
     const nearest=(r,c)=>inRow(r).reduce((a,k)=>Math.abs(mid(k)-c)<Math.abs(mid(a)-c)?k:a, inRow(r)[0]);
-    if(csView==='secret' && !codeUnlocked){
+    if(csTier===1){
       const dir=['up','down','left','right'].find(d=>pressed[d]);
       if(dir){ cheatPos=(dir===CHEAT[cheatPos])?cheatPos+1:(dir===CHEAT[0]?1:0);
-        if(cheatPos===CHEAT.length){ codeUnlocked=true; cheatPos=0; sfx.cover(); csSetView('secret', SECRET_IDS.length+(SECRET_SLOTS-SECRET_IDS.length)); return; } }
+        if(cheatPos===CHEAT.length){ cheatPos=0; csGrow(); return; } }
     }
     if(rep.left||rep.right){ const row=inRow(csEntries[i].r), j=row.indexOf(i); i=row[(j+(rep.right?1:row.length-1))%row.length]; }
     if(rep.up) i=nearest((csEntries[i].r+rows-1)%rows, mid(i));
     if(rep.down) i=nearest((csEntries[i].r+1)%rows, mid(i));
     if(i!==csIdx){ csIdx=i; renderCharSel(); sfx.move(); }
     if(pressed.action||pressed.start) csActivate();
-    else if(pressed.back){ if(csView==='secret'){ sfx.select(); csSetView('crew', CREW.filter(c=>!isSecret(c)).length); }
-      else if(coop && csPhase===2){ sfx.select(); csPhase=1; HERO=P[0].hero; openCharSelect(); }
+    else if(pressed.back){
+      if(coop && csPhase===2){ sfx.select(); csPhase=1; HERO=P[0].hero; openCharSelect(); }
       else if(duel){ duelBack(); }
       else if(settings.mode==='show') openPlayers(); else openDiff(); }
   }
@@ -5267,7 +5299,7 @@
   window.__erosionHero={
     get state(){ return state; }, get score(){ return score; }, get lives(){ return lives; },
     get level(){ return levelIdx; }, get accuracy(){ return curtainAccuracy; },
-    jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, charsel(id){ HERO=CREW.find(c=>c.id===id)||HERO; openCharSelect(); }, setProgress(p){ rainProgress=p; },
+    jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, title(){ goTitle(); }, charsel(id,n){ if(n) setupPlayers(n); HERO=CREW.find(c=>c.id===id)||HERO; openCharSelect(); }, setProgress(p){ rainProgress=p; },
     erodeAll(){ erosionTiles.forEach(t=>{ if(t.state==='dormant'){ t.state='active'; t.timer=99; } }); },
     get boat(){ const l=LEVELS[levelIdx]; const bx=player.x+player.w/2, by=player.y+player.h/2; if(l.type!=='curtain') return {x:bx,y:by,target:null}; const h=cLocal(l,bx,by); return {x:bx, y:by, a:h.a, c:h.c, target:curtainPathC(h.a,l), dir:l.dir}; },
     place(c,r){ player.x=c*TILE+3; player.y=r*TILE+3; },
