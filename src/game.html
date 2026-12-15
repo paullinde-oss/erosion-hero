@@ -214,6 +214,9 @@
   .howto div{ display:flex; align-items:center; gap:calc(var(--u)*6); font-size:calc(var(--u)*6); line-height:1.7; }
   .howto b{ color:var(--hazard); font-weight:normal; }
   .keycap{ white-space:nowrap; display:inline-block; border:calc(var(--u)*1) solid var(--muted); padding:calc(var(--u)*1) calc(var(--u)*2); color:var(--paper); }
+  .keycap.urgent{ color:#ff3a1a; border-color:#ff3a1a; animation:urgentBlink .5s steps(1) infinite; }
+  @keyframes urgentBlink{ 50%{ color:#fff3c4; } }
+  .keycap.tip{ color:#7fe0ff; border-color:#7fe0ff; }
 
   /* the helmet (operator menu) can be picked with a controller: it lights up when selected */
   .test-toggle.sel{ color:var(--hazard); outline:calc(var(--u)*1) solid var(--hazard); outline-offset:calc(var(--u)*0.5); }
@@ -563,7 +566,7 @@
             <div><span class="keycap">MOVE</span><span id="howMove">Joystick / arrows</span></div>
             <div><span class="keycap" id="howHoldKey">HOLD</span><span id="howHold">Action button on <b>bare soil</b> to lay a blanket</span></div>
             <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
-            <div><span class="keycap">STORM</span><span>Blanket <b>every patch</b> before the storm hits</span></div>
+            <div><span class="keycap">GOAL</span><span>Cover <b>ALL the bare soil</b> before the storm hits</span></div>
           </div>
         </div>
       </div>
@@ -772,8 +775,9 @@
       <div class="howto">
         <div><span class="keycap">MOVE</span><span>Joystick, D-pad or arrows</span></div>
         <div><span class="keycap">A</span><span>HOLD on <b>bare soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
-        <div><span class="keycap">STORM</span><span>Blanket <b>every patch</b> before the storm hits</span></div>
-        <div><span class="keycap">16' ROLL</span><span>Grab it: your next blanket covers <b>two sections</b> at once</span></div>
+        <div><span class="keycap">GOAL</span><span>Cover <b>ALL the bare soil</b> before the storm hits</span></div>
+        <div><span class="keycap urgent">!</span><span><b>Flashing</b> soil is about to <b>erode</b>. Cover it first!</span></div>
+        <div class="tip"><span class="keycap tip">TIP</span><span>Grab a <b>16' ROLL</b> if you see one: your next blanket covers <b>two patches</b></span></div>
         <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
         <div><span class="keycap">STEER</span><span>Trace the <b>turbidity curtain</b> plan with the boat. Closer = more points</span></div>
         <div><span class="keycap">WIN</span><span>Secure all 7 sites</span></div>
@@ -1050,7 +1054,7 @@
         {icon:'ROLL16', text:'Grab a 16\' ROLL: your next blanket covers two sections at once.'},
         {icon:TILE_SRC.blanket,  text:'Blanket every section to finish early for a time bonus. Bare soil when the storm hits costs a heart.'}
       ],
-      duration:40, spawnInterval:4.2, maxActive:2, activeLifetime:9.5, inspectorSpeed:34,
+      duration:40, spawnInterval:5.0, maxActive:2, activeLifetime:12.5, inspectorSpeed:34,
       map:[
         "################",
         "#..............#",
@@ -1078,7 +1082,7 @@
         {icon:TILE_SRC.eroding, text:'Watch the timer bars and cover the shortest one first.'},
         {icon:SPRITE_SRC.inspDown[0],   text:'The Inspector walks a longer route around the site.'}
       ],
-      duration:46, spawnInterval:3.7, maxActive:2, activeLifetime:10, inspectorSpeed:39,
+      duration:46, spawnInterval:4.5, maxActive:2, activeLifetime:13, inspectorSpeed:37,
       map:[
         "################",
         "#..............#",
@@ -1106,7 +1110,7 @@
         {icon:SPRITE_SRC.inspDown[0],   text:'Plan your route around the water and keep an eye on the Inspector.'},
         {icon:TILE_SRC.slope, text:'The long slope will drag you toward the pond.'}
       ],
-      duration:56, spawnInterval:3.4, maxActive:2, activeLifetime:10, inspectorSpeed:43,
+      duration:56, spawnInterval:4.2, maxActive:2, activeLifetime:13, inspectorSpeed:40,
       map:[
         "################",
         "#..............#",
@@ -1158,6 +1162,7 @@
       carSpeed:47, carScale:1.15,
       obstacleIntervalMin:2.3, obstacleIntervalMax:3.6,
       bmpTruckAt:[0.45],
+      bikeFirst:7, bikeEvery:11, bikeSpeed:52,   // the Inspector crosses the hill on his bike
       playerStart:{x:150,y:150}
     },
     {
@@ -1211,16 +1216,16 @@
       const l=Object.assign({}, b);
       if(d==='easy'){   // gentler than the booth tuning: for kids and first-timers
         if(l.type==='yard'){ l.spawnInterval*=1.15; l.activeLifetime*=1.2; l.inspectorSpeed*=0.85; l.duration*=1.15; }
-        else if(l.type==='road' && l.dir==='up'){ l.carSpeed*=0.85; l.obstacleIntervalMin*=1.25; l.obstacleIntervalMax*=1.25; l.basinSpawnInterval*=1.1; }
+        else if(l.type==='road' && l.dir==='up'){ l.carSpeed*=0.85; l.obstacleIntervalMin*=1.25; l.obstacleIntervalMax*=1.25; l.basinSpawnInterval*=1.1; l.bikeEvery*=1.4; l.bikeSpeed*=0.85; }
         else if(l.type==='road'){ l.obstacleIntervalMin*=1.25; l.obstacleIntervalMax*=1.25; l.obstacleSpeedMult*=0.9; l.basinSpawnInterval*=1.1; }
         else if(l.type==='curtain'){ l.current=0; l.planPreview+=1; }
       }
       if(hard){
         if(l.type==='yard'){
-          l.spawnInterval*=0.93; l.activeLifetime*=0.96; l.inspectorSpeed*=1.08;   // a bit busier than the booth tuning
+          l.spawnInterval*=0.96; l.inspectorSpeed*=1.05;   // a touch busier than the booth tuning (same countdowns)
         } else if(l.type==='road' && l.dir==='up'){
           l.carSpeed*=1.18; l.obstacleIntervalMin*=0.8; l.obstacleIntervalMax*=0.8;
-          l.scrollSpeed*=1.12; l.basinSpawnInterval*=0.85; l.basinMax+=1;
+          l.scrollSpeed*=1.12; l.basinSpawnInterval*=0.85; l.basinMax+=1; l.bikeEvery*=0.9;
         } else if(l.type==='road'){
           l.obstacleIntervalMin*=0.8; l.obstacleIntervalMax*=0.8; l.obstacleSpeedMult*=1.12;
           l.scrollSpeed*=1.1; l.basinSpawnInterval*=0.85; l.basinMax+=1;
@@ -1856,6 +1861,7 @@
   let obstacles=[], basins=[], invulnTimer=0;
   let midDrains=0, bandHist=[], prevGap=9, sinceSpawn=9;   // Main Street: center drains late in the round; recent traffic lines; spacing between vehicles
   let basinTimer=0, obstacleTimer=0, worldScroll=0, roadDifficulty=1, truckSchedule=[], bikeCooldown=0;
+  let upBikes=[], upBikeTimer=0;   // Uphill Street: the Inspector cuts across the hill on his bike now and then
   let curtainWaypoints=[], curtainNextIdx=0, curtainDeviations=[], curtainTrail=[];
   let curtainAccs=[];           // plan match % for each curtain site finished this run
   let curtainPlanTimer=0, curtainAccuracy=null, curtainDone=false, wakeTimer=0, curtainTime=0;
@@ -2256,7 +2262,7 @@
     if(lvl.type==='road' && lvl.dir==='up'){
       grid=[]; erosionTiles=[]; obstacles=[]; basins=[];
       basinTimer=1.2; obstacleTimer=2.2; truckSchedule=lvl.bmpTruckAt.slice();
-      worldScroll=0; roadDifficulty=1;
+      worldScroll=0; roadDifficulty=1; upBikes=[]; upBikeTimer=lvl.bikeFirst||7;
       upLots={left:makeUpLots('left'), right:makeUpLots('right')};
       player.x=lvl.playerStart.x; player.y=lvl.playerStart.y; player.facing='up';
     } else if(lvl.type==='road'){
@@ -2527,10 +2533,13 @@
     }
     $('ctrlPad').innerHTML=pad;
     const padTeam=coop && !conf && P.some(p=>(p.src||'').startsWith('pad'));
-    $('ctrlTips').innerHTML=(coop?'':`<div><span class="keycap">MOVE</span><span>${move}</span></div>`)+`
+    const yard=(LEVELS[levelIdx]||{}).type==='yard';
+    $('ctrlTips').innerHTML=`
+      ${yard?`<div><span class="keycap">GOAL</span><span>Cover <b>ALL the bare soil</b> before the storm hits</span></div>
+      <div><span class="keycap urgent">!</span><span><b>Flashing</b> soil is about to <b>erode</b>. Cover it first!</span></div>`:''}
       <div><span class="keycap">HOLD ${coop&&!conf?(padTeam?'A':'LAY'):act}</span><span>${coop&&!conf&&!padTeam?'your lay key ':''}on <b>bare soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
-      ${(LEVELS[levelIdx]||{}).type==='yard'?`<div><span class="keycap">STORM</span><span>Blanket <b>every patch</b> before the storm hits</span></div>`:''}
-      <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>`+
+      <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
+      ${yard?`<div class="tip"><span class="keycap tip">TIP</span><span>Grab a <b>16' ROLL</b> if you see one: your next blanket covers <b>two patches</b></span></div>`:''}`+
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
     $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'TAP TO START':'PRESS SPACE TO START';
     demoCtx=crispCtx($('ctrlDemo'));
@@ -2541,39 +2550,49 @@
     const pr=$('padRight'), pa=$('padA');
     if(pr) pr.classList.toggle('lit', dir==='right'); if(pa) pa.classList.toggle('lit', !!act);
   }
-  // 6 s loop: the hero walks to an eroding patch (move key lit), holds the lay button (action lit) and
-  // covers it; the Inspector patrols the back of the site with his sightline cone.
+  // 7 s loop: two bare patches; the right one is flashing (about to erode). The hero walks past the
+  // plain one to cover the flashing one first, then goes back and covers the other: cover ALL the soil.
   function drawDemo(t){
     const c=demoCtx; if(!c) return;
-    const W=128, Hh=80, L=6, ph=t%L;
+    const W=128, Hh=80, L=7, ph=t%L, py=46, U=78, V=24;   // U = urgent patch, V = plain bare patch (x of each)
     c.fillStyle='#4c7a3a'; c.fillRect(0,0,W,Hh);
     c.fillStyle='#3f6530'; for(let y=2;y<Hh;y+=6) for(let x=(y*7)%9;x<W;x+=11) c.fillRect(x,y,1,2);
-    const px=78, py=46;   // patch: 2 tiles (blanket covers both)
-    for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) eroTile(c,px+k*16,py);
-    const prog=ph<2.2?0:ph<4?(ph-2.2)/1.8:1;
-    if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32*prog,16); c.clip(); for(let k=0;k<2;k++) c.drawImage(IMAGES.blanket, px+k*16, py, 16, 16); c.restore(); }
-    // Inspector patrol + cone
-    const ix=14+((Math.sin(t*0.9)+1)/2)*96, dirR=Math.cos(t*0.9)>0, iy=26;
+    const bare=(x)=>{ c.fillStyle='#6b4a2a'; c.fillRect(x,py,32,16); c.fillStyle='#5a3d22'; for(let i=0;i<32;i+=5) c.fillRect(x+i,py+((i*3)%13)+1,2,1); c.strokeStyle='#3f2a16'; c.lineWidth=1; c.strokeRect(x+0.5,py+0.5,31,15); };
+    const cover=(x,p)=>{ if(p>0){ c.save(); c.beginPath(); c.rect(x,py,32*p,16); c.clip(); blanketTo(c,x,py,32,16); c.restore(); } };
+    const pU=ph<1.8?0:ph<3.2?(ph-1.8)/1.4:1, pV=ph<4.6?0:ph<6?(ph-4.6)/1.4:1;
+    bare(V); cover(V,pV);
+    for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) eroTile(c,U+k*16,py);
+    cover(U,pU);
+    if(pU<1){   // the urgent patch: red countdown running out, a flashing outline and a bouncing "!"
+      const left=Math.max(0.08,0.45-ph*0.18), on=Math.floor(t*8)%2;
+      c.strokeStyle=on?'#ff3a1a':'rgba(255,60,30,.35)'; c.strokeRect(U+0.5,py+0.5,31,15);
+      c.fillStyle='#0d0b08'; c.fillRect(U,py-6,32,4); c.fillStyle=on?'#ff3a1a':'#fff3c4'; c.fillRect(U+1,py-5,Math.round(30*left),2);
+      drawPixelSprite(BANG,{r:'#ff3a1a'},U+14,py-14+Math.round(Math.sin(t*10)),1);
+    }
+    // Inspector patrol + cone along the back
+    const ix=14+((Math.sin(t*0.9)+1)/2)*96, dirR=Math.cos(t*0.9)>0, iy=24;
     c.fillStyle='rgba(255,90,58,.22)'; c.beginPath(); c.moveTo(ix,iy-8); c.lineTo(ix+(dirR?34:-34),iy-20); c.lineTo(ix+(dirR?34:-34),iy+4); c.fill();
     const ifr=WALK.inspSide[Math.floor(t*8)%WALK.inspSide.length];
     if(ifr){ if(!dirR){ c.save(); c.scale(-1,1); c.drawImage(ifr,-(ix+7),iy-24,14,24); c.restore(); } else c.drawImage(ifr,ix-7,iy-24,14,24); }
     // hero
     let dir=null, act=false;
-    if(ph<2.2){
-      const hx=10+(ph/2.2)*(px-14); dir='right';
-      const fr=HERO.side.walk[Math.floor(ph*8)%HERO.side.walk.length];
-      c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(hx+7,py+15,5,2,0,0,Math.PI*2); c.fill();
-      c.drawImage(fr, hx, py-10, HERO_W, HERO_H);
-    } else if(ph<4){
-      act=true; const d=HERO.lay.right; c.drawImage(d.img, px-d.w+10, py+16-d.h, d.w, d.h);
-      c.fillStyle='#0d0b08'; c.fillRect(px,py-6,32,4); c.fillStyle='#e8b923'; c.fillRect(px+1,py-5,Math.round(30*prog),2);
-    } else {
-      c.drawImage(HERO.down.idle, px-12, py-10, HERO_W, HERO_H);
-      c.font='8px '+FONT; c.fillStyle='#fff3c4'; c.textAlign='center'; c.fillText('+50', px+16, py-6-Math.round((ph-4)*6));
+    const walk=(x,left)=>{ const fr=HERO.side.walk[Math.floor(ph*8)%HERO.side.walk.length];
+      c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x+7,py+15,5,2,0,0,Math.PI*2); c.fill();
+      if(left){ c.save(); c.scale(-1,1); c.drawImage(fr,-(x+HERO_W),py-10,HERO_W,HERO_H); c.restore(); } else c.drawImage(fr,x,py-10,HERO_W,HERO_H); };
+    const layAt=(x,p)=>{ const d=HERO.lay.right; c.drawImage(d.img, x+Math.round(32*p)+4-d.w, py+16-d.h, d.w, d.h); };
+    if(ph<1.8){ walk(2+(ph/1.8)*(U-16),false); dir='right'; }
+    else if(ph<3.2){ layAt(U,pU); act=true; }
+    else if(ph<4.6){ walk(U+18-((ph-3.2)/1.4)*(U+18-(V-14)),true); dir='left'; }
+    else if(ph<6){ layAt(V,pV); act=true; }
+    else {
+      c.drawImage(HERO.down.idle, 58, py-10, HERO_W, HERO_H);
+      c.font='8px '+FONT; c.fillStyle='#fff3c4'; c.textAlign='center'; const rise=Math.round((ph-6)*6);
+      c.fillText('+50', U+16, py-6-rise); c.fillText('+50', V+16, py-6-rise);
     }
-    c.font='6px '+FONT; c.textAlign='left'; c.fillStyle='#fff3c4';
-    c.fillText(ph<2.2?'WALK TO THE SOIL':ph<4?'HOLD TO LAY IT':'COVERED!', 3, Hh-4);
-    lightKeys(dir, act);
+    c.font='6px '+FONT; c.textAlign='left';
+    const cap=ph<1.8?'FLASHING = ERODING!':ph<3.2?'HOLD TO COVER IT':ph<6?'NOW COVER ALL SOIL':'ALL COVERED!';
+    c.fillStyle='#0d0b08'; c.fillText(cap,4,Hh-3); c.fillStyle=ph<1.8?(Math.floor(t*4)%2?'#ff6a4a':'#fff3c4'):'#fff3c4'; c.fillText(cap,3,Hh-4);
+    lightKeys(dir==='left'?'left':dir, act);
   }
   function updateControls(dt){
     ctrlT+=dt; drawDemo(ctrlT);
@@ -2890,7 +2909,7 @@
     $('briefKicker').textContent=`SITE ${levelIdx+1} OF ${LEVELS.length}`;
     $('briefName').textContent=lvl.name;
     // just the site name and the animated demo: play-testers skipped any text (only 2P curtain says who drives)
-    const drives=coop && lvl.type==='curtain' ? `${driverP().i+1}P DRIVES` : '';
+    const drives=coop && lvl.type==='curtain' ? `${driverP().i+1}P DRIVES` : levelIdx===0 ? 'COVER ALL THE SOIL. FLASHING SOIL FIRST!' : '';
     $('briefGoal').textContent=drives; $('briefGoal').style.display=drives?'':'none';
     $('briefTips').innerHTML=''; $('briefTips').style.display='none';
     briefCtx=crispCtx($('briefDemo'));
@@ -2916,7 +2935,7 @@
       else c.drawImage(img,x-HERO_W/2,y-HERO_H,HERO_W,HERO_H); };
     const grass=()=>{ c.fillStyle='#4c7a3a'; c.fillRect(0,0,W,H); c.fillStyle='#3f6530'; for(let y=2;y<H;y+=6) for(let x=(y*7)%9;x<W;x+=11) c.fillRect(x,y,1,2); };
     const lay=(px,py,p)=>{ for(let i=0;i<2;i++) if(imgReady(IMAGES.eroding)) eroTile(c,px+i*16,py);
-      if(p>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32*p,16); c.clip(); for(let i=0;i<2;i++) c.drawImage(IMAGES.blanket,px+i*16,py,16,16); c.restore(); } };
+      if(p>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32*p,16); c.clip(); blanketTo(c,px,py,32,16); c.restore(); } };
     const insp=(x,y,dirR)=>{ c.fillStyle='rgba(255,90,58,.22)'; c.beginPath(); c.moveTo(x,y-8); c.lineTo(x+(dirR?30:-30),y-18); c.lineTo(x+(dirR?30:-30),y+2); c.fill();
       const f=WALK.inspSide[Math.floor(t*8)%WALK.inspSide.length]; if(!f) return;
       if(!dirR){ c.save(); c.scale(-1,1); c.drawImage(f,-(x+7),y-24,14,24); c.restore(); } else c.drawImage(f,x-7,y-24,14,24); };
@@ -2948,7 +2967,7 @@
       const px=74, py=36;
       if(kind==='pond'){ c.fillStyle='#2f5f86'; c.fillRect(6,30,52,30); c.fillStyle='#4a7aa0'; for(let x=10;x<56;x+=8) c.fillRect(x,36+((x/8)%2)*8,4,1); c.fillStyle='#6b4a2a'; c.fillRect(6,29,52,1); }
       const p=k<0.45?0:k<0.85?(k-0.45)/0.4:1;
-      const wide=kind==='yard';   // site 1 demo: grab the 16' roll on the way, then one blanket covers two sections
+      const wide=false;   // the 16' roll is a TIP on the How to Play screen now, not the site 1 demo
       lay(px,py,p); if(wide) lay(px,py-16,p);
       if(p<1 && !wide){   // the patch's countdown: green, yellow, then flashing red (the same on every yard site)
         const left=1-Math.min(1,k/0.5), col=left>0.6?'#5ac24a':left>0.35?'#e8b923':(Math.floor(t*8)%2?'#ff3a1a':'#fff3c4');
@@ -2972,7 +2991,7 @@
       const px=56, py=16;
       for(let i=0;i<2;i++) for(let j=0;j<2;j++) if(imgReady(IMAGES.eroding)) eroTile(c,px+i*16,py+j*16);
       const p=k<0.4?0:k<0.88?(k-0.4)/0.48:1, Lh=Math.round(32*p);
-      if(p>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32,Lh); c.clip(); for(let i=0;i<2;i++) for(let j=0;j<2;j++) c.drawImage(IMAGES.blanket,px+i*16,py+j*16,16,16); c.restore(); }
+      if(p>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(px,py,32,Lh); c.clip(); blanketTo(c,px,py,32,32); c.restore(); }
       if(k<0.4){   // along the top of the hill to the patch, then face downhill
         const q=k/0.4; hero(q<0.75?8+q/0.75*(px+8):px+16, py, q<0.75?'right':'down', q<0.75);
         if(q>0.75){ c.fillStyle='#fff3c4'; const ay=py+4+Math.floor(t*6)%3; c.fillRect(px+15,ay,2,4); c.fillRect(px+13,ay+4,6,1); c.fillRect(px+14,ay+5,4,1); c.fillRect(px+15,ay+6,2,1); }
@@ -3364,8 +3383,8 @@
   function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.0; }
   function drawRoll16(c, x, y, sc, label, t){
     c.save(); c.translate(x,y); c.scale(sc,sc);
-    c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,11,2.2,0,0,Math.PI*2); c.fill();
-    if(imgReady(IMAGES.roll16)) c.drawImage(IMAGES.roll16,-13,-12,26,12);
+    c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,19,2,0,0,Math.PI*2); c.fill();
+    if(imgReady(IMAGES.roll16)) c.drawImage(IMAGES.roll16,-20,-8.5,40,8);   // long, skinny jute roll
     else {
       c.fillStyle='#0d0b08'; c.fillRect(-11,-10,19,9);                     // outline
       c.fillStyle='#c9a052'; c.fillRect(-10,-9,17,7);                      // straw body
@@ -3381,7 +3400,7 @@
     }
     c.restore();
     if(label){   // label stays full size whatever the roll's scale
-      const lx=Math.round(x), by=Math.round(y-12*sc-3)+Math.round(Math.sin((t||0)*5));
+      const lx=Math.round(x), by=Math.round(y-9*sc-3)+Math.round(Math.sin((t||0)*5));
       c.save(); c.font='5px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
       c.fillStyle='#0d0b08'; for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[1,1]]) c.fillText("16' ROLL",lx+dx,by+dy);
       c.fillStyle='#7fe0ff'; c.fillText("16' ROLL",lx,by);
@@ -3803,7 +3822,7 @@
         countT-=dt;
         const n=Math.ceil(countT/0.8);
         if(n!==lastCount && n>0){ lastCount=n; sfx.count(); }
-        if(countT<=0){ state='PLAYING'; showBanner('GO!','good',0.6); sfx.go(); }
+        if(countT<=0){ state='PLAYING'; showBanner(LEVELS[levelIdx].type==='yard'?'COVER ALL THE SOIL!':'GO!','good',LEVELS[levelIdx].type==='yard'?1.3:0.6); sfx.go(); }
         break;
       }
       case 'PLAYING':
@@ -3890,7 +3909,7 @@
       const done=i<cur || (i===cur && u>=SEG-0.5);
       const prog=i===cur && u>SEG-0.5-LAYT ? Math.min(1,(u-(SEG-0.5-LAYT))/LAYT) : (done?1:0);
       for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) eroTile(c,x+k*16,y);
-      if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(x,y,32*prog,16); c.clip(); for(let k=0;k<2;k++) c.drawImage(IMAGES.blanket,x+k*16,y,16,16); c.restore(); }
+      if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(x,y,32*prog,16); c.clip(); blanketTo(c,x,y,32,16); c.restore(); }
       if(!done && prog===0){ c.strokeStyle=Math.floor(t*6)%2?'#ff3a1a':'#ffb030'; c.lineWidth=1; c.strokeRect(x+0.5,y+0.5,31,15); }
     });
     // Inspector: patrols left-right along the bottom
@@ -4416,9 +4435,15 @@
     }
   }
 
+  // a w x h (game px) piece of the jute blanket for the small demo canvases: one 32-px repeat = 128 image px
+  function blanketTo(c,x,y,w,h){
+    const img=IMAGES.blanket; if(!imgReady(img)) return;
+    const k=img.width/32;
+    for(let oy=0;oy<h;oy+=32) for(let ox=0;ox<w;ox+=32){ const cw=Math.min(32,w-ox), ch=Math.min(32,h-oy); c.drawImage(img,0,0,cw*k,ch*k,x+ox,y+oy,cw,ch); }
+  }
   // one continuous texture (lined up with the grid), so neighbouring blankets read as one clean surface
   function drawBlanketRect(x,y,w,h){
-    fillTex('blanket',GROUND_SCALE,x,y,w,h,'#a9823b');
+    fillTex('blanket',0.25,x,y,w,h,'#7a5a34');   // 4x jute tile, 32 game px per repeat
   }
   function drawErosion(){
     const lvl=LEVELS[levelIdx];
@@ -4452,6 +4477,8 @@
         }
       } else if(t.state==='covered'){
         drawBlanketRect(x,y,W,H);
+      } else if(rainProgress>0.6 && Math.floor(gameTime*3)%2){   // storm's close: still-bare soil blinks
+        ctx.strokeStyle='rgba(255,243,196,.85)'; ctx.lineWidth=1; ctx.strokeRect(x+0.5,y+0.5,W-1,H-1);
       }
     }
     // laying: the blanket unrolls away from the hero, who works the roll at its leading edge
@@ -4825,6 +4852,29 @@
       });
       if(state!=='PLAYING') return;
     }
+    // the Inspector on his bike: rides straight across the hill, left-to-right or right-to-left, at a random
+    // height. A flashing ! at that edge gives about a second's warning before he comes into view.
+    upBikeTimer-=dt;
+    if(upBikeTimer<=0 && !upBikes.length){
+      const fromLeft=Math.random()<0.5, sp=(lvl.bikeSpeed||52)*(0.9+Math.random()*0.2);
+      const w=BIKE.w, h=BIKE.h, y=Math.round(28+Math.random()*(VIEW_H-28-60-h));
+      upBikes.push({x:fromLeft?-w-sp*1.1:VIEW_W+sp*1.1, y, w, h, vx:fromLeft?sp:-sp, rang:false});
+      upBikeTimer=(lvl.bikeEvery||11)*(0.85+Math.random()*0.4);
+    }
+    for(let i=upBikes.length-1;i>=0;i--){
+      const o=upBikes[i];
+      o.x+=o.vx*dt; o.y+=dy;   // rides across the ground, so the hill carries him down with it
+      if(!o.rang && o.x+o.w>0 && o.x<VIEW_W){ o.rang=true; sfx.honk(); }
+      if((o.vx>0 && o.x>VIEW_W+10) || (o.vx<0 && o.x+o.w<-10) || o.y>VIEW_H+10){ upBikes.splice(i,1); continue; }
+      const hx=o.x+3, hw=o.w-6, hy=o.y+o.h*0.35, hh=o.h*0.65;
+      eachP(()=>{
+      if(invulnTimer<=0 && player.x<hx+hw && player.x+player.w>hx && player.y<hy+hh && player.y+player.h>hy){
+        burst(player.x+5,player.y+5,12,['#fff','#e8b923','#d1440e'],70,0.4);
+        loseLife('RUN OVER BY\nTHE INSPECTOR!', player.x+5, player.y-8);
+      }
+      });
+      if(state!=='PLAYING') return;
+    }
   }
   function drawUphill(lvl){
     // lawns on both sides (pattern scrolls with the hill)
@@ -4888,12 +4938,24 @@
       ctx.fillStyle=o.kind==='truck'?'#ef6420':'#e8b923'; ctx.fillRect(wx,wy,10,10);
       drawPixelSprite(BANG,{r:'#0d0b08'},wx+2,wy+2,1);
     }
+    for(const o of upBikes){   // the Inspector's bike, still off-screen: flashing ! on the edge he'll come from
+      if((o.vx>0?o.x+o.w>0:o.x<VIEW_W) || Math.floor(gameTime*10)%2) continue;
+      const wx=o.vx>0?2:VIEW_W-12, wy=Math.round(o.y+o.h/2-5);
+      ctx.fillStyle='#0d0b08'; ctx.fillRect(wx-1,wy-1,12,12); ctx.fillStyle='#ff3a1a'; ctx.fillRect(wx,wy,10,10);
+      drawPixelSprite(BANG,{r:'#0d0b08'},wx+2,wy+2,1);
+    }
     // vehicles and the hero, back to front
     const items=obstacles.filter(o=>o.y<VIEW_H && o.y+o.h>0).map(o=>({bottom:o.y+o.h, o}));
+    for(const b of upBikes) if(b.x<VIEW_W && b.x+b.w>0) items.push({bottom:b.y+b.h, bike:b});
     for(const p of (coop?P.filter(p=>!p.out):[null])) items.push({bottom:(p?p.o:player).y+(p?p.o:player).h, hero:true, p});
     items.sort((a,b)=>a.bottom-b.bottom);
     for(const it of items){
       if(it.hero){ drawHeroP(it.p); continue; }
+      if(it.bike){ const b=it.bike, bx=Math.round(b.x), by=Math.round(b.y);
+        ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(bx+b.w/2,by+b.h-1,b.w/2-2,2,0,0,Math.PI*2); ctx.fill();
+        if(b.vx>0){ ctx.save(); ctx.scale(-1,1); ctx.drawImage(BIKE.img,-(bx+b.w),by,b.w,b.h); ctx.restore(); }   // sprite faces left
+        else ctx.drawImage(BIKE.img,bx,by,b.w,b.h);
+        continue; }
       const o=it.o, ox=Math.round(o.x), oy=Math.round(o.y);
       if(o.sprite.shadowReady){ ctx.globalAlpha=0.3; ctx.drawImage(o.sprite.shadow, ox+2, oy+3, o.w, o.h); ctx.globalAlpha=1; }
       else { ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(ox+2, oy+3, o.w, o.h); }
@@ -5193,7 +5255,7 @@
     // progress meter: storm ETA / shift progress / distance to shore
     const icon=ICONS[lvl.type];
     drawPixelSprite(icon.rows, icon.pal, 70, lvl.type==='road'?5:4, 1);
-    const nH=maxLives(), bx=82, bw=(lvl.type==='yard'?46:58)-(nH-MAX_LIVES)*12, by=5, bh=6;
+    const nH=maxLives(), bx=82, bw=(lvl.type==='yard'?30:58)-(nH-MAX_LIVES)*12, by=5, bh=6;
     ctx.fillStyle='#3a2f22'; ctx.fillRect(bx-1,by-1,bw+2,bh+2);
     ctx.fillStyle='#000'; ctx.fillRect(bx,by,bw,bh);
     const p=clamp(rainProgress,0,1);
@@ -5201,7 +5263,14 @@
     ctx.fillStyle=fillCol; ctx.fillRect(bx,by,Math.round(bw*p),bh);
     ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(bx,by,Math.round(bw*p),1);
     // holding a 16' roll: small roll icon in the top bar, next to the storm meter
-    if(lvl.type==='yard' && heroObjs().some(o=>o.has16)) drawRoll16(ctx, bx+bw+8, 11+(Math.floor(gameTime*3)%2?0:-1), 0.45, false);
+    if(lvl.type==='yard'){   // soil still bare: a little dirt square and the count (a green check at zero)
+      const left=erosionTiles.filter(t=>t.state!=='covered').length, ix=bx+bw+4;
+      ctx.fillStyle='#0d0b08'; ctx.fillRect(ix,4,8,8); ctx.fillStyle=left?'#7a5230':'#3c6b2c'; ctx.fillRect(ix+1,5,6,6);
+      if(left){ ctx.fillStyle='#5e3f24'; ctx.fillRect(ix+2,7,2,1); ctx.fillRect(ix+4,9,2,1); }
+      else { ctx.fillStyle='#9be07a'; ctx.fillRect(ix+2,8,1,1); ctx.fillRect(ix+3,9,1,1); ctx.fillRect(ix+4,7,1,2); ctx.fillRect(ix+5,6,1,1); }
+      text(String(left), ix+10, 4, {outline:false, color:left&&rainProgress>0.6&&Math.floor(gameTime*4)%2?'#ff6a4a':'#fff3c4'});
+    }
+    if(lvl.type==='yard' && heroObjs().some(o=>o.has16)) drawRoll16(ctx, bx+bw+30, 11+(Math.floor(gameTime*3)%2?0:-1), 0.45, false);
     // score
     text(String(Math.round(displayScore)).padStart(6,'0'), 198-(nH-MAX_LIVES)*12, 4, {align:'right', outline:false, color:'#fff3c4'});
     // hearts
@@ -5302,6 +5371,8 @@
     get state(){ return state; }, get score(){ return score; }, get lives(){ return lives; },
     get level(){ return levelIdx; }, get accuracy(){ return curtainAccuracy; },
     jump(i){ startGame(i); }, ending(){ showEnding(); }, setHero(id){ HERO=CREW.find(c=>c.id===id)||HERO; }, title(){ goTitle(); }, charsel(id,n){ if(n) setupPlayers(n); HERO=CREW.find(c=>c.id===id)||HERO; openCharSelect(); }, setProgress(p){ rainProgress=p; },
+    coverSome(n){ erosionTiles.slice(0,n).forEach(t=>{ t.state="covered"; t.timer=0; }); },
+    spawnRoll(){ roll16Timer=0.01; },
     erodeAll(){ erosionTiles.forEach(t=>{ if(t.state==='dormant'){ t.state='active'; t.timer=99; } }); },
     get boat(){ const l=LEVELS[levelIdx]; const bx=player.x+player.w/2, by=player.y+player.h/2; if(l.type!=='curtain') return {x:bx,y:by,target:null}; const h=cLocal(l,bx,by); return {x:bx, y:by, a:h.a, c:h.c, target:curtainPathC(h.a,l), dir:l.dir}; },
     place(c,r){ player.x=c*TILE+3; player.y=r*TILE+3; },
