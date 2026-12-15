@@ -922,6 +922,7 @@
   const NB={front:SPRITE_SRC.nb.front.map(d=>Object.assign(sized(d),{door:d.door,garage:d.garage})), back:SPRITE_SRC.nb.back.map(sized)};
   const UP={cars:SPRITE_SRC.up.cars.map(sized), truck:sized(SPRITE_SRC.up.truck)};
   ['house1','house2','house3','tree','bush','deck'].forEach(k=>{ UP[k]=sized(SPRITE_SRC.up[k]); });
+  UP.trees=(SPRITE_SRC.up.trees||[SPRITE_SRC.up.tree]).map(sized); UP.bushes=(SPRITE_SRC.up.bushes||[SPRITE_SRC.up.bush]).map(sized);   // hand-drawn variants (PROPS2)
   // top-down roofs: each side has its own turn of the art; the shadow is the roof's own silhouette
   const withShadow=sp=>{ sp.shadow=document.createElement('canvas'); const fill=()=>{ const c=sp.shadow; c.width=sp.img.naturalWidth; c.height=sp.img.naturalHeight;
     const x=c.getContext('2d'); x.drawImage(sp.img,0,0); x.globalCompositeOperation='source-in'; x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height); sp.shadowReady=true; };
@@ -929,6 +930,9 @@
   UP.cars.forEach(withShadow);   // top-down cars cast their own silhouette too
   UP.houses=SPRITE_SRC.up.houses.map(d=>({left:withShadow(sized(d.L)), right:withShadow(sized(d.R))}));
   ['bush','flowerBush','tree','picket','privacy','mailbox'].forEach(k=>{ NB[k]=sized(SPRITE_SRC.nb[k]); });
+  NB.bushes=(SPRITE_SRC.nb.bushes||[SPRITE_SRC.nb.bush]).map(sized); NB.mailboxes=(SPRITE_SRC.nb.mailboxes||[SPRITE_SRC.nb.mailbox]).map(sized);
+  const BARRICADE=SPRITE_SRC.barricade?sized(SPRITE_SRC.barricade):null;
+  const pickV=a=>(Math.random()*a.length)|0;
   const SKY_IMG={clouds:mkImg(SPRITE_SRC.sky.clouds), horizon:mkImg(SPRITE_SRC.sky.horizon)};
   const BIKE=sized(SPRITE_SRC.bikeInspector), BMP_TRUCK=sized(SPRITE_SRC.bmpTruck);
   const SITE5={}; Object.keys(SPRITE_SRC.site5).forEach(k=>{ SITE5[k]=sized(SPRITE_SRC.site5[k]); });
@@ -949,7 +953,8 @@
   }
   // Yard props (Gemini art): solid decorations, a few per site, placed so every spot stays reachable
   const PROP_IMG={}; Object.keys(SPRITE_SRC.props||{}).forEach(k=>{ PROP_IMG[k]=mkImg(SPRITE_SRC.props[k]); });
-  const PROP_SETS={lot:['mailbox','flowerbed','wagon','sod'], hill:['boulder','stump','stake','pallet'], pond:['cattails','rocks','cattails','pallet']};
+  const PROP_VAR={birdhouse:(SPRITE_SRC.birdhouses||[]).map(sized)};   // 4x hand-drawn variants, one picked at random per prop
+  const PROP_SETS={lot:[PROP_VAR.birdhouse.length?'birdhouse':'mailbox','flowerbed','wagon','sod'], hill:['boulder','stump','stake','pallet'], pond:['cattails','rocks','cattails','pallet']};
   const PROP_W={flowerbed:2};
   let props=[];
   function siteLook(){ const n=(LEVELS[levelIdx]||{}).name; return n==='HILLSIDE GRADING'?'hill':n==='DETENTION POND'?'pond':'lot'; }
@@ -976,14 +981,14 @@
         if(!fit) continue;
         for(let i=0;i<w;i++) grid[r][c+i]='P';
         if(reach()!==open-props.reduce((a,p)=>a+p.w,0)-w){ for(let i=0;i<w;i++) grid[r][c+i]='.'; continue; }
-        props.push({c,r,w,key}); break;
+        props.push({c,r,w,key, v:PROP_VAR[key]?pickV(PROP_VAR[key]):0}); break;
       }
     }
   }
   function drawProps(){
     for(const p of props.slice().sort((a,b)=>a.r-b.r)){
-      const img=PROP_IMG[p.key]; if(!imgReady(img)) continue;
-      const w=img.width/2, h=img.height/2, cx=p.c*TILE+p.w*TILE/2, by=p.r*TILE+TILE-1;
+      const vs=PROP_VAR[p.key], spv=vs&&vs[p.v], img=spv?spv.img:PROP_IMG[p.key]; if(!imgReady(img)) continue;
+      const w=spv?spv.w:img.width/2, h=spv?spv.h:img.height/2, cx=p.c*TILE+p.w*TILE/2, by=p.r*TILE+TILE-1;
       ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(cx, by-1, w*0.36, 2, 0, 0, Math.PI*2); ctx.fill();   // soft ground shadow
       ctx.drawImage(img, Math.round(cx-w/2), Math.round(by-h), w, h);
     }
@@ -2045,7 +2050,7 @@
     const hw=Math.round(house.w*(side==='top'?NB_TOP_SCALE:NB_BACK_SCALE));
     const gap=Math.round(16+Math.random()*16);
     return {x, house, hw, gap, w:hw+gap, tree:Math.random()<0.65, fence:Math.random()<0.6,
-            flowers:Math.random()<0.5, mailbox:Math.random()<0.7};
+            flowers:Math.random()<0.5, mailbox:Math.random()<0.7, mbV:pickV(NB.mailboxes), bushV:pickV(NB.bushes)};
   }
   function makeLots(side){
     const arr=[]; let x=-20-Math.random()*30;
@@ -2067,27 +2072,27 @@
       ctx.fillStyle='#a7a398'; ctx.fillRect(wx, NB_LAWN_Y-1, 4, lawnH+1);
       ctx.fillStyle='rgba(0,0,0,.18)'; ctx.fillRect(hx+1, NB_LAWN_Y, l.hw-2, 1);
       drawScaled(H, hx, NB_LAWN_Y+1, NB_TOP_SCALE);
-      if(l.fence) for(let fx=gx+1; fx<gx+l.gap-2; fx+=10) drawScaled(NB.picket, fx, NB_WALK_Y, 0.5);
-      if(l.mailbox) drawScaled(NB.mailbox, wx+6, NB_WALK_Y+1, 0.6);
+      if(l.fence) for(let fx=gx+1; fx<gx+l.gap-2; fx+=NB.picket.w) drawScaled(NB.picket, fx, NB_WALK_Y, 1);
+      if(l.mailbox) drawScaled(NB.mailboxes[l.mbV], wx+6, NB_WALK_Y+1, 1);
     }
   }
   function drawNeighborhoodBottom(){
     // privacy fence along the back of the lots, scrolling with the street
-    const fw=Math.round(NB.privacy.w*0.8), off=Math.round(worldScroll)%fw;
-    for(let x=-off; x<VIEW_W; x+=fw) drawScaled(NB.privacy, x, ROAD_BOTTOM+30, 0.8);
+    const fw=NB.privacy.w, off=Math.round(worldScroll)%fw;
+    for(let x=-off; x<VIEW_W; x+=fw) drawScaled(NB.privacy, x, ROAD_BOTTOM+30, 1);
     ctx.fillStyle='rgba(0,0,0,.18)'; ctx.fillRect(0, ROAD_BOTTOM+30, VIEW_W, 2);
     for(const l of buildings.bottom){
       const hx=Math.round(l.x), gx=hx+l.hw;
       if(l.tree) drawScaled(NB.tree, gx+(l.gap-NB.tree.w)/2, VIEW_H-4, 1);
       const bh=Math.round(l.house.h*NB_BACK_SCALE);   // short houses stand on the ground line, tall ones run off the bottom
       ctx.drawImage(l.house.img, hx, Math.max(NB_BACK_Y, VIEW_H+3-bh), l.hw, bh);
-      if(l.flowers) drawScaled(NB.flowerBush, gx+2, VIEW_H, 0.7);
-      else drawScaled(NB.bush, hx-6, VIEW_H, 0.7);
+      if(l.flowers) drawScaled(NB.flowerBush, gx+2, VIEW_H, 1);
+      else drawScaled(NB.bushes[l.bushV], hx-6, VIEW_H, 1);
     }
   }
   function makeCones(){
     const arr=[]; let x=40;
-    while(x<VIEW_W+200){ arr.push({x, side:Math.random()<0.5?'top':'bottom'}); x+=70+Math.random()*90; }
+    while(x<VIEW_W+200){ arr.push({x, side:Math.random()<0.5?'top':'bottom', bar:Math.random()<0.3}); x+=70+Math.random()*90; }
     return arr;
   }
   function makeSkyline(){
@@ -3576,7 +3581,7 @@
     let coneMax=cones.reduce((m,c)=>Math.max(m,c.x),0);
     for(const cn of cones){
       cn.x-=scrollSpeed*dt;
-      if(cn.x<-20){ cn.x=coneMax+70+Math.random()*90; cn.side=Math.random()<0.5?'top':'bottom'; coneMax=cn.x; }
+      if(cn.x<-20){ cn.x=coneMax+70+Math.random()*90; cn.side=Math.random()<0.5?'top':'bottom'; cn.bar=Math.random()<0.3; coneMax=cn.x; }
     }
 
     // catch basins appear at either curb and drift left with the scroll
@@ -4682,6 +4687,9 @@
     // cones on the sidewalks
     for(const cn of cones){
       const cy=cn.side==='top'?ROAD_TOP-14:ROAD_BOTTOM-1;
+      if(cn.bar && BARRICADE){   // now and then a striped barricade instead of a cone
+        ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(Math.round(cn.x)+1, cy+11, BARRICADE.w-2, 2);
+        ctx.drawImage(BARRICADE.img, Math.round(cn.x), cy+13-BARRICADE.h, BARRICADE.w, BARRICADE.h); continue; }
       ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(Math.round(cn.x)+1, cy+11, 9, 2);
       ctx.drawImage(IMAGES.cone, Math.round(cn.x), cy, 10, 13);
     }
@@ -4742,7 +4750,7 @@
     if(!st.bag.length){ st.bag=UP.houses.slice().sort(()=>Math.random()-0.5); if(st.bag[st.bag.length-1]===st.last) st.bag.unshift(st.bag.pop()); }
     const pick=st.bag.pop(); st.last=pick; const house=pick[side];
     const gap=Math.round(14+Math.random()*16);
-    return {y, side, house, gap, h:house.h+gap, tree:Math.random()<0.6, bush:Math.random()<0.7, deck:Math.random()<0.3};
+    return {y, side, house, gap, h:house.h+gap, tree:Math.random()<0.6, bush:Math.random()<0.7, deck:Math.random()<0.3, treeV:pickV(UP.trees), bushV:pickV(UP.bushes)};
   }
   function makeUpLots(side){
     const arr=[]; let y=VIEW_H+10-Math.random()*30;
@@ -4903,8 +4911,8 @@
       if(H.shadowReady){ ctx.globalAlpha=0.3; ctx.drawImage(H.shadow, hx+2, y+3, H.w, H.h); ctx.globalAlpha=1; }   // roof shadow
       ctx.drawImage(H.img, hx, y, H.w, H.h);
       const gy=y+H.h;
-      if(l.tree){ const t=UP.tree, k=0.62; ctx.drawImage(t.img, left?hx+H.w-t.w*k-2:hx+2, gy+(l.gap-t.h*k)/2, t.w*k, t.h*k); }
-      if(l.bush){ const b=UP.bush; ctx.drawImage(b.img, left?VR_L-VR_WALK-b.w-1:VR_R+VR_WALK+1, dy0+dh+2, b.w, b.h); }
+      if(l.tree){ const t=UP.trees[l.treeV], k=0.62; ctx.drawImage(t.img, left?hx+H.w-t.w*k-2:hx+2, gy+(l.gap-t.h*k)/2, t.w*k, t.h*k); }
+      if(l.bush){ const b=UP.bushes[l.bushV]; ctx.drawImage(b.img, left?VR_L-VR_WALK-b.w-1:VR_R+VR_WALK+1, dy0+dh+2, b.w, b.h); }
     }
     // sidewalks with seams
     for(const x0 of [VR_L-VR_WALK, VR_R]){

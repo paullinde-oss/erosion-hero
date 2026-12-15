@@ -1,6 +1,7 @@
 """Blanket tile + 16' roll from the full-size originals in art/hq.
-blanket_tile.png: jute squares with a subtle thread grid, period 64 px (threads at 32 + 64k). Cut a 2x2-square
-repeat (threads at 1/4 and 3/4) at full size: 128 px = 32 game px at 4x, drawn at scale 0.25.
+blanket_tile.png: jute squares with a thread grid, period 64 px. Per the user's mockup (art/hq/blanket_mockup.webp)
+the grid is tiny, about one game pixel per square, so it reads as fine texture: the 1024 tile is laid 2x2 and
+shrunk to 128 px (32 game px at 4x, drawn at scale 0.25), 32 thread squares across.
 roll16.png: keyed off magenta, cropped, saved at 4x for a 40 x 8 game-pixel roll."""
 import io, base64, re, json
 from pathlib import Path
@@ -10,7 +11,11 @@ from scipy import ndimage as nd
 root = Path(__file__).resolve().parent.parent
 def b64(im):
     b = io.BytesIO(); im.save(b, "PNG", optimize=True); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
-t = Image.open(root / "art/hq/blanket_tile.png").convert("RGB").crop((0, 0, 128, 128))
+src = Image.open(root / "art/hq/blanket_tile.png").convert("RGB")
+big = Image.new("RGB", (src.width * 2, src.height * 2))
+for i in range(2):
+    for j in range(2): big.paste(src, (i * src.width, j * src.height))
+t = big.resize((128, 128), Image.BOX)
 t.save(root / "art/blanket4.png")
 # roll
 a = np.asarray(Image.open(root / "art/hq/roll16.png").convert("RGB")).astype(int)
