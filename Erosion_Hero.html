@@ -2234,7 +2234,7 @@ SPRITE_SRC.borders = {"lotH": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgA
     particles=[]; popups=[]; banner=null;
     rainProgress=0; invulnTimer=0;
     player.layProgress=0; player.layTarget=null; player.laying=false; player.facing='down'; player.moving=false; player.sliding=false;
-    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; }
+    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; o.say=null; o.sayT=0; }
     midDrains=0; bandHist=[]; prevGap=9; sinceSpawn=9;
     if(lvl.type==='road' && lvl.dir==='up'){
       grid=[]; erosionTiles=[]; obstacles=[]; basins=[];
@@ -3310,13 +3310,13 @@ SPRITE_SRC.borders = {"lotH": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgA
       sfx.blip();
       return;
     }
+    for(const o of heroes) if(o.sayT>0) o.sayT=Math.max(0,o.sayT-dt);
     roll16.t+=dt;
     for(const o of heroes){
       if(o.has16 || (coop && P.find(p=>p.o===o && p.out))) continue;
       if(Math.hypot(o.x+o.w/2-roll16.x, o.y+o.h/2-(roll16.y-4))<10){
         o.has16=true;
-        popup(roll16.x, roll16.y-18, "16' ROLL!", '#7fe0ff');
-        showBanner("16' ROLL!\nCOVERS 2 AT ONCE",'good',1.3);
+        heroSay(o, ROLL_LINES[(heroOf(o)||{}).id]||ROLL_LINES._);
         { const ni=nearestInsp(roll16.x,roll16.y); if(ni && Math.random()<0.5) inspSay(ni,'roll'); }
         sfx.select();
         roll16=null;
@@ -3326,6 +3326,17 @@ SPRITE_SRC.borders = {"lotH": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgA
   }
   // the 16' roll: a straw blanket roll lying on its side, spiral end to the right. (x, y) = bottom centre.
   // Uses the painted sprite if one has been added (IMAGES.roll16), else draws it in code.
+  // what a hero says when they grab a 16' roll (the crew share the general lines)
+  const ROLL_LINES={
+    _:["NOW WE'RE\nROLLING!","DOUBLE\nWIDE!","16 FEET OF\nCOVERAGE!"],
+    jim:["THAT'S A\nBMP ROLL!"], mike:["ONE-TWO\nCOVERAGE!"], oprah:["YOU GET A\nBLANKET!"],
+    wayne:["TOP SHELF\nROLL!"], rosie:["WE CAN\nROLL IT!"], serena:["GAME, SET,\nROLL!"],
+    taylor:["ROLL IT\nOFF!"], hogan:["ROLL ON,\nBROTHER!"], tiger:["HOLE IN\nONE ROLL!"],
+    dolly:["WORKIN'\n9 TO 5!"], donald:["TREMENDOUS\nROLL!"], ralph:["I'M GONNA\nROLL IT!"],
+    chief:["ROLL\nOUT!"], brett:["GAME\nTIME!"], doug:["LET'S\nROLL!"]
+  };
+  function heroOf(o){ return coop ? (P.find(p=>p.o===o)||{}).hero : HERO; }
+  function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.6+(o.say.split('\n').length-1)*0.6; }
   function drawRoll16(c, x, y, sc, label, t){
     c.save(); c.translate(x,y); c.scale(sc,sc);
     c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0,0,11,2.2,0,0,Math.PI*2); c.fill();
@@ -4489,21 +4500,25 @@ SPRITE_SRC.borders = {"lotH": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgA
     ctx.strokeStyle=`rgba(${R},${G},${B},${0.35+s*0.4})`;
     ctx.lineWidth=0.5; ctx.stroke();
   }
+  // speech bubble centred on cx: above aboveY, or below belowY when there's no room at the top of the site
+  function drawSpeech(text, cx, aboveY, belowY, bg){
+    ctx.font='7px '+FONT; ctx.textBaseline='middle'; ctx.textAlign='left';
+    const lines=text.split('\n');   // longer lines are written over 2-3 rows
+    const tw=Math.ceil(Math.max(...lines.map(l=>ctx.measureText(l).width)));
+    const w=tw+8, h=4+9*lines.length; cx=Math.round(cx);
+    const bx=clamp(cx-Math.round(w/2), 2, VIEW_W-2-w), up=Math.round(aboveY-h)>=2;
+    const by=up?Math.round(aboveY-h):Math.round(belowY);
+    ctx.fillStyle='#0d0b08'; ctx.fillRect(bx-1,by-1,w+2,h+2);
+    ctx.fillStyle=bg; ctx.fillRect(bx,by,w,h);
+    const tx=clamp(cx,bx+3,bx+w-5); ctx.fillStyle='#0d0b08';
+    if(up){ ctx.fillRect(tx-1,by+h+1,4,2); ctx.fillRect(tx,by+h+3,2,2); ctx.fillStyle=bg; ctx.fillRect(tx,by+h,2,2); }
+    else { ctx.fillRect(tx-1,by-3,4,2); ctx.fillRect(tx,by-5,2,2); ctx.fillStyle=bg; ctx.fillRect(tx,by-2,2,2); }
+    ctx.fillStyle='#0d0b08'; lines.forEach((l,i)=>ctx.fillText(l, bx+4, by+7+i*9)); ctx.textBaseline='top';
+  }
   function drawInspector(){
     drawWalker('inspDown','inspUp','inspSide', inspectorFacing(), inspector.animTime, true, inspector.x, inspector.y+6, 14, 24);
     if(inspector.sayT>0 && inspector.say){   // speech bubble (replaces the ! while he talks)
-      ctx.font='7px '+FONT; ctx.textBaseline='middle'; ctx.textAlign='left';
-      const lines=inspector.say.split('\n');   // longer lines are written over 2-3 rows
-      const tw=Math.ceil(Math.max(...lines.map(l=>ctx.measureText(l).width)));
-      const w=tw+8, h=4+9*lines.length, cx=Math.round(inspector.x);
-      const bx=clamp(cx-Math.round(w/2), 2, VIEW_W-2-w), up=Math.round(inspector.y-29-h)>=2;   // no room above him (top of the site): below him instead
-      const by=up?Math.round(inspector.y-29-h):Math.round(inspector.y+10);
-      ctx.fillStyle='#0d0b08'; ctx.fillRect(bx-1,by-1,w+2,h+2);
-      ctx.fillStyle='#fff3c4'; ctx.fillRect(bx,by,w,h);
-      const tx=clamp(cx,bx+3,bx+w-5); ctx.fillStyle='#0d0b08';
-      if(up){ ctx.fillRect(tx-1,by+h+1,4,2); ctx.fillRect(tx,by+h+3,2,2); ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by+h,2,2); }
-      else { ctx.fillRect(tx-1,by-3,4,2); ctx.fillRect(tx,by-5,2,2); ctx.fillStyle='#fff3c4'; ctx.fillRect(tx,by-2,2,2); }
-      ctx.fillStyle='#0d0b08'; lines.forEach((l,i)=>ctx.fillText(l, bx+4, by+7+i*9)); ctx.textBaseline='top';
+      drawSpeech(inspector.say, inspector.x, inspector.y-29, inspector.y+10, '#fff3c4');
     } else if(inspector.seenTimer>0){
       // alert bubble
       const bx=Math.round(inspector.x-4), by=Math.round(inspector.y-30+Math.sin(gameTime*20));
@@ -4551,6 +4566,7 @@ SPRITE_SRC.borders = {"lotH": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgA
     for(const ins of inspectors) items.push({b:ins.y+6, insp:ins});
     items.sort((a,b)=>a.b-b.b);
     for(const it of items){ if(it.insp){ const sv=inspector; inspector=it.insp; drawInspector(); inspector=sv; } else drawHeroP(it.p); }
+    for(const o of heroObjs()) if(o.sayT>0 && o.say) drawSpeech(o.say, o.x+o.w/2, o.y+o.h-HERO_H-3, o.y+o.h+4, '#e4f6ff');
   }
 
   function drawRoad(){
