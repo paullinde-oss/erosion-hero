@@ -31,6 +31,14 @@ def pieces(a, n):
     for b in boxes:   # parts of one figure (a club, a roll) overlap in x
         if merged and b[0] < merged[-1][2] - 10: m0 = merged[-1]; merged[-1] = [min(m0[0], b[0]), min(m0[1], b[1]), max(m0[2], b[2]), max(m0[3], b[3])]
         else: merged.append(b)
+    if len(merged) != n:   # figures that touch (a shoe over the next frame): split on the thinnest column between them
+        cols = m.sum(0); xs = np.where(cols > 0)[0]
+        while len(merged) < n:
+            i = max(range(len(merged)), key=lambda j: merged[j][2] - merged[j][0]); x0, y0, x1, y1 = merged[i]
+            q = x0 + (x1 - x0) // 4 + int(np.argmin(cols[x0 + (x1 - x0) // 4: x1 - (x1 - x0) // 4]))
+            ys = lambda a, b: np.where(m[:, a:b].any(1))[0]
+            l, r = ys(x0, q), ys(q, x1)
+            merged[i:i + 1] = [[x0, l.min(), q, l.max() + 1], [q, r.min(), x1, r.max() + 1]]
     assert len(merged) == n, (len(merged), n)
     return m, merged
 
