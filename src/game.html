@@ -888,7 +888,7 @@
   ['inspDown','inspUp','inspSide'].forEach(k=>{ WALK[k]=SPRITE_SRC[k].map(mkImg); });
   const sized=d=>({img:mkImg(d.src), w:d.w, h:d.h});
   const CARS=SPRITE_SRC.cars.map(sized);
-  const NB={front:SPRITE_SRC.nb.front.map(sized), back:SPRITE_SRC.nb.back.map(sized)};
+  const NB={front:SPRITE_SRC.nb.front.map(d=>Object.assign(sized(d),{door:d.door,garage:d.garage})), back:SPRITE_SRC.nb.back.map(sized)};
   const UP={cars:SPRITE_SRC.up.cars.map(sized), truck:sized(SPRITE_SRC.up.truck)};
   ['house1','house2','house3','tree','bush','deck'].forEach(k=>{ UP[k]=sized(SPRITE_SRC.up[k]); });
   ['bush','flowerBush','tree','picket','privacy','mailbox'].forEach(k=>{ NB[k]=sized(SPRITE_SRC.nb[k]); });
@@ -1996,9 +1996,11 @@
   // Main Street neighborhood: one house per lot. Top side: houses with garages and driveways facing
   // the street. Bottom side: house backs behind a privacy fence (the camera sees them from behind).
   const NB_LAWN_Y=46, NB_WALK_Y=56;           // top side: house base line, sidewalk top
-  const NB_TOP_SCALE=0.9, NB_BACK_SCALE=0.95, NB_BACK_Y=181;
+  const NB_TOP_SCALE=1.05, NB_BACK_SCALE=1.05, NB_BACK_Y=181;
   function makeLot(x, side){
-    const set=side==='top'?NB.front:NB.back, house=set[(Math.random()*set.length)|0];
+    const set=side==='top'?NB.front:NB.back, last=makeLot.last||(makeLot.last={});
+    let house; do house=set[(Math.random()*set.length)|0]; while(set.length>1 && house===last[side]);   // no twins side by side
+    last[side]=house;
     const hw=Math.round(house.w*(side==='top'?NB_TOP_SCALE:NB_BACK_SCALE));
     const gap=Math.round(16+Math.random()*16);
     return {x, house, hw, gap, w:hw+gap, tree:Math.random()<0.65, fence:Math.random()<0.6,
@@ -2015,19 +2017,17 @@
     for(const l of buildings.top){
       const hx=Math.round(l.x), gx=hx+l.hw;
       if(l.tree) drawScaled(NB.tree, gx+(l.gap-NB.tree.w*0.85)/2, NB_LAWN_Y+1, 0.85);
-      drawScaled(l.house, hx, NB_LAWN_Y, NB_TOP_SCALE);
-      // driveway from the garage (left side of each house) down to the sidewalk
-      const dx0=hx+Math.round(l.hw*0.05), dx1=hx+Math.round(l.hw*0.37);
-      ctx.fillStyle='#a7a398'; ctx.fillRect(dx0, NB_LAWN_Y, dx1-dx0, NB_WALK_Y-NB_LAWN_Y);
-      ctx.fillStyle='#8d897f'; ctx.fillRect(dx0, NB_LAWN_Y, 1, NB_WALK_Y-NB_LAWN_Y); ctx.fillRect(dx1-1, NB_LAWN_Y, 1, NB_WALK_Y-NB_LAWN_Y);
-      ctx.fillRect(dx0, NB_LAWN_Y+5, dx1-dx0, 1);
-      // walkway to the porch, shrubs along the front, picket fence across the side yard
-      const wx=hx+Math.round(l.hw*0.66);
-      ctx.fillStyle='#a7a398'; ctx.fillRect(wx, NB_LAWN_Y, 4, NB_WALK_Y-NB_LAWN_Y);
-      drawScaled(l.flowers?NB.flowerBush:NB.bush, dx1+1, NB_LAWN_Y+5, 0.5);
-      drawScaled(NB.bush, hx+l.hw-11, NB_LAWN_Y+5, 0.5);
+      // concrete walkway from the front door and a driveway from the garage, down to the sidewalk
+      const H=l.house, lawnH=NB_WALK_Y-NB_LAWN_Y;
+      if(H.garage){ const g0=hx+Math.round(l.hw*H.garage[0]), g1=hx+Math.round(l.hw*H.garage[1]);
+        ctx.fillStyle='#a7a398'; ctx.fillRect(g0, NB_LAWN_Y-1, g1-g0, lawnH+1);
+        ctx.fillStyle='#8d897f'; ctx.fillRect(g0, NB_LAWN_Y-1, 1, lawnH+1); ctx.fillRect(g1-1, NB_LAWN_Y-1, 1, lawnH+1); }
+      const wx=hx+Math.round(l.hw*H.door)-2;
+      ctx.fillStyle='#a7a398'; ctx.fillRect(wx, NB_LAWN_Y-1, 4, lawnH+1);
+      ctx.fillStyle='rgba(0,0,0,.18)'; ctx.fillRect(hx+1, NB_LAWN_Y, l.hw-2, 1);
+      drawScaled(H, hx, NB_LAWN_Y+1, NB_TOP_SCALE);
       if(l.fence) for(let fx=gx+1; fx<gx+l.gap-2; fx+=10) drawScaled(NB.picket, fx, NB_WALK_Y, 0.5);
-      if(l.mailbox) drawScaled(NB.mailbox, dx1+1, NB_WALK_Y+1, 0.6);
+      if(l.mailbox) drawScaled(NB.mailbox, wx+6, NB_WALK_Y+1, 0.6);
     }
   }
   function drawNeighborhoodBottom(){
@@ -2038,7 +2038,8 @@
     for(const l of buildings.bottom){
       const hx=Math.round(l.x), gx=hx+l.hw;
       if(l.tree) drawScaled(NB.tree, gx+(l.gap-NB.tree.w)/2, VIEW_H-4, 1);
-      ctx.drawImage(l.house.img, hx, NB_BACK_Y, l.hw, Math.round(l.house.h*NB_BACK_SCALE));
+      const bh=Math.round(l.house.h*NB_BACK_SCALE);   // short houses stand on the ground line, tall ones run off the bottom
+      ctx.drawImage(l.house.img, hx, Math.max(NB_BACK_Y, VIEW_H+3-bh), l.hw, bh);
       if(l.flowers) drawScaled(NB.flowerBush, gx+2, VIEW_H, 0.7);
       else drawScaled(NB.bush, hx-6, VIEW_H, 0.7);
     }
