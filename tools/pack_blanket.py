@@ -1,6 +1,6 @@
 """Blanket tile + 16' roll from the full-size originals in art/hq.
-blanket_tile.png: 4x4 jute squares, period 256 px. Cut a 2x2-square repeat with the rope lines at
-1/4 and 3/4, so they cross each blanket evenly; saved at 4x (128 px = 32 game px, drawn at scale 0.25).
+blanket_tile.png: jute squares with a subtle thread grid, period 64 px (threads at 32 + 64k). Cut a 2x2-square
+repeat (threads at 1/4 and 3/4) at full size: 128 px = 32 game px at 4x, drawn at scale 0.25.
 roll16.png: keyed off magenta, cropped, saved at 4x for a 40 x 8 game-pixel roll."""
 import io, base64, re, json
 from pathlib import Path
@@ -10,7 +10,7 @@ from scipy import ndimage as nd
 root = Path(__file__).resolve().parent.parent
 def b64(im):
     b = io.BytesIO(); im.save(b, "PNG", optimize=True); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
-t = Image.open(root / "art/hq/blanket_tile.png").convert("RGB").crop((0, 0, 512, 512)).resize((128, 128), Image.BOX)
+t = Image.open(root / "art/hq/blanket_tile.png").convert("RGB").crop((0, 0, 128, 128))
 t.save(root / "art/blanket4.png")
 # roll
 a = np.asarray(Image.open(root / "art/hq/roll16.png").convert("RGB")).astype(int)
