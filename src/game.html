@@ -891,6 +891,11 @@
   const NB={front:SPRITE_SRC.nb.front.map(d=>Object.assign(sized(d),{door:d.door,garage:d.garage})), back:SPRITE_SRC.nb.back.map(sized)};
   const UP={cars:SPRITE_SRC.up.cars.map(sized), truck:sized(SPRITE_SRC.up.truck)};
   ['house1','house2','house3','tree','bush','deck'].forEach(k=>{ UP[k]=sized(SPRITE_SRC.up[k]); });
+  // top-down roofs: each side has its own turn of the art; the shadow is the roof's own silhouette
+  const withShadow=sp=>{ sp.shadow=document.createElement('canvas'); const fill=()=>{ const c=sp.shadow; c.width=sp.img.naturalWidth; c.height=sp.img.naturalHeight;
+    const x=c.getContext('2d'); x.drawImage(sp.img,0,0); x.globalCompositeOperation='source-in'; x.fillStyle='#000'; x.fillRect(0,0,c.width,c.height); sp.shadowReady=true; };
+    if(sp.img.complete&&sp.img.naturalWidth) fill(); else sp.img.addEventListener('load',fill); return sp; };
+  UP.houses=SPRITE_SRC.up.houses.map(d=>({left:withShadow(sized(d.L)), right:withShadow(sized(d.R))}));
   ['bush','flowerBush','tree','picket','privacy','mailbox'].forEach(k=>{ NB[k]=sized(SPRITE_SRC.nb[k]); });
   const SKY_IMG={clouds:mkImg(SPRITE_SRC.sky.clouds), horizon:mkImg(SPRITE_SRC.sky.horizon)};
   const BIKE=sized(SPRITE_SRC.bikeInspector), BMP_TRUCK=sized(SPRITE_SRC.bmpTruck);
@@ -4669,7 +4674,10 @@
   const VR_L=72, VR_R=184, VR_MID=(VR_L+VR_R)/2, VR_WALK=8;
   let upLots={left:[],right:[]}, grassPat=null;
   function makeUpLot(y, side){
-    const set=[UP.house1,UP.house2,UP.house3], house=set[(Math.random()*set.length)|0];
+    // shuffled bag shared by both sides: every style shows up before any repeats
+    const st=makeUpLot.st||(makeUpLot.st={bag:[],last:null});
+    if(!st.bag.length){ st.bag=UP.houses.slice().sort(()=>Math.random()-0.5); if(st.bag[st.bag.length-1]===st.last) st.bag.unshift(st.bag.pop()); }
+    const pick=st.bag.pop(); st.last=pick; const house=pick[side];
     const gap=Math.round(14+Math.random()*16);
     return {y, side, house, gap, h:house.h+gap, tree:Math.random()<0.6, bush:Math.random()<0.7, deck:Math.random()<0.3};
   }
@@ -4796,10 +4804,10 @@
       if(left) ctx.fillRect(hx+H.w-2, dy0, VR_L-VR_WALK-(hx+H.w-2), dh); else ctx.fillRect(VR_R+VR_WALK, dy0, hx+2-(VR_R+VR_WALK), dh);
       ctx.fillStyle='#8d897f';
       if(left) ctx.fillRect(hx+H.w-2, dy0, VR_L-VR_WALK-(hx+H.w-2), 1); else ctx.fillRect(VR_R+VR_WALK, dy0, hx+2-(VR_R+VR_WALK), 1);
-      ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(hx+2, y+3, H.w, H.h);   // roof shadow
+      if(H.shadowReady){ ctx.globalAlpha=0.3; ctx.drawImage(H.shadow, hx+2, y+3, H.w, H.h); ctx.globalAlpha=1; }   // roof shadow
       ctx.drawImage(H.img, hx, y, H.w, H.h);
       const gy=y+H.h;
-      if(l.tree){ const t=UP.tree, k=0.75; ctx.drawImage(t.img, left?hx+2:hx+H.w-t.w*k-2, gy+(l.gap-t.h*k)/2, t.w*k, t.h*k); }
+      if(l.tree){ const t=UP.tree, k=0.62; ctx.drawImage(t.img, left?hx+2:hx+H.w-t.w*k-2, gy+(l.gap-t.h*k)/2, t.w*k, t.h*k); }
       if(l.bush){ const b=UP.bush; ctx.drawImage(b.img, left?VR_L-VR_WALK-b.w-1:VR_R+VR_WALK+1, dy0+dh+2, b.w, b.h); }
     }
     // sidewalks with seams
