@@ -4662,7 +4662,7 @@
         else { ctx.beginPath(); ctx.moveTo(ox+2,hy-2); ctx.lineTo(ox-26,hy-7); ctx.lineTo(ox-26,hy+6); ctx.lineTo(ox+2,hy+2); ctx.fill(); }
       }
       if(o.flip){ ctx.save(); ctx.scale(-1,1); ctx.drawImage(o.sprite.img, -(ox+o.w), oy, o.w, o.h); ctx.restore(); }   // Stakes Only: right-bound traffic
-      else ctx.drawImage(o.sprite.img, ox, oy, o.w, o.h);   // vehicle sprites face left, the way traffic drives
+      else ctx.drawImage(o.sprite.img, ox, oy, o.w, o.h);   // vehicle sprites face left, the way traffic drives (Gemini cars are stored flipped)
     }
   }
 
