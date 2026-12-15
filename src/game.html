@@ -4237,6 +4237,26 @@
       ctx.fillStyle=SF_STAKE_SH; ctx.fillRect(x0+2,y+1,1,2);
     }
   }
+  // Each yard site has its own boundary (Gemini art): picket fence, wooden fence + hedge, chain link + reeds.
+  // Sides are seen from above and mirrored so the planting faces into the site; the strips are wider than
+  // the view, so they never need to repeat.
+  const BORDER_IMG={}; Object.keys(SPRITE_SRC.borders||{}).forEach(k=>{ BORDER_IMG[k]=mkImg(SPRITE_SRC.borders[k]); });
+  const BORDER_FLIP={lot:[false,false], hill:[true,false], pond:[false,true]};   // [left, right] side mirrored?
+  function drawSiteBorder(){
+    const k=siteLook(), H=BORDER_IMG[k+'H'], V=BORDER_IMG[k+'V'];
+    if(!imgReady(H)||!imgReady(V)){ drawSiltFence(); return; }
+    const vw=V.width/2, hh=H.height/2, sh=Math.min(V.height, VIEW_H*2);
+    BORDER_FLIP[k].forEach((flip,side)=>{
+      const x=side?VIEW_W-vw:0;
+      ctx.save();
+      if(flip){ ctx.translate(x+vw,0); ctx.scale(-1,1); ctx.drawImage(V,0,0,V.width,sh,0,0,vw,sh/2); }
+      else ctx.drawImage(V,0,0,V.width,sh,x,0,vw,sh/2);
+      ctx.restore();
+    });
+    const w=Math.min(H.width, VIEW_W*2);
+    ctx.drawImage(H,0,0,w,H.height,0,TILE+4-hh,w/2,hh);      // top: fence base a few px into the yard
+    ctx.drawImage(H,0,0,w,H.height,0,VIEW_H-hh,w/2,hh);       // bottom
+  }
   function drawSiltFence(){
     drawSiltFenceCol(7);
     drawSiltFenceCol(VIEW_W-10);
@@ -4327,7 +4347,7 @@
     }
     drawPatchEdges();
     drawProps();
-    drawSiltFence();
+    drawSiteBorder();
   }
 
   // faint animated chevrons on slopes so the downhill push is readable
