@@ -393,11 +393,12 @@
   #charScreen.duo:is(.t1,.t2) .cs-side.k0{ grid-column:1; grid-row:1; }
   #charScreen.duo:is(.t1,.t2) .cs-side.k1{ grid-column:2; grid-row:1; }
   #charScreen.duo:is(.t1,.t2) .cs-side{ width:auto; display:grid; grid-template-columns:auto 1fr; grid-auto-rows:min-content; column-gap:calc(var(--u)*4); row-gap:calc(var(--u)*1.5); align-items:start; }
-  #charScreen.duo:is(.t1,.t2) .side-por{ grid-column:1; grid-row:1 / 6; width:calc(var(--u)*52); height:calc(var(--u)*52); }
-  #charScreen.duo:is(.t1,.t2) .cs-side > :not(.side-por){ grid-column:2; text-align:left; justify-self:start; }
+  #charScreen.duo:is(.t1,.t2) .side-pc{ grid-column:1; grid-row:1 / 6; }
+  #charScreen.duo:is(.t1,.t2) .side-por{ width:calc(var(--u)*52); height:calc(var(--u)*52); }
+  #charScreen.duo:is(.t1,.t2) .cs-side > :not(.side-pc){ grid-column:2; text-align:left; justify-self:start; }
   #charScreen.duo:is(.t1,.t2) .cs-side.k1{ grid-template-columns:1fr auto; }
-  #charScreen.duo:is(.t1,.t2) .cs-side.k1 .side-por{ grid-column:2; }
-  #charScreen.duo:is(.t1,.t2) .cs-side.k1 > :not(.side-por){ grid-column:1; text-align:right; justify-self:end; }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k1 .side-pc{ grid-column:2; }
+  #charScreen.duo:is(.t1,.t2) .cs-side.k1 > :not(.side-pc){ grid-column:1; text-align:right; justify-self:end; }
   #charScreen.duo:is(.t1,.t2) .side-line{ min-height:0; }
   #charScreen.duo:is(.t1,.t2) .side-tag br{ display:none; }
   .cs-cell{ position:relative; width:calc(var(--u)*var(--cs)); height:calc(var(--u)*var(--cs)); background:#6f8fe0; border:calc(var(--u)*1) solid #c9dcff; box-shadow:0 0 0 calc(var(--u)*1) var(--ink); cursor:pointer; padding:0; }
@@ -444,7 +445,8 @@
   .side-por .cs-mystery{ font-size:calc(var(--u)*28); } .side-por .cs-ico{ width:calc(var(--u)*34); height:calc(var(--u)*26); }
   .side-name{ font-size:calc(var(--u)*9); color:#fff3c4; text-shadow:calc(var(--u)*1.5) calc(var(--u)*1.5) 0 #b1291f, calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); white-space:nowrap; }
   .side-line{ font-size:calc(var(--u)*4); line-height:1.6; color:#f2f6ff; text-align:center; min-height:6.4em; text-shadow:calc(var(--u)*.5) calc(var(--u)*.5) 0 var(--ink); }
-  .side-state{ font-size:calc(var(--u)*6); color:#dfe8ff; } .side-state.ready{ color:#5ac24a; }
+  .side-pc{ display:flex; flex-direction:column; align-items:center; gap:calc(var(--u)*1.5); }
+  .side-state{ font-size:calc(var(--u)*4.5); line-height:1; height:1em; color:#5ac24a; text-shadow:calc(var(--u)*.5) calc(var(--u)*.5) 0 var(--ink); }
   .cs-cell.sel1, .cs-wide.sel1{ outline:calc(var(--u)*2) solid #ff3a1a; outline-offset:calc(var(--u)*1); animation:csBlink .5s steps(1) infinite; }
   .cs-cell.sel1::after{ content:'1P'; position:absolute; top:0; left:0; font-size:calc(var(--u)*7); line-height:1; padding:calc(var(--u)*1.5) calc(var(--u)*2); background:#ff3a1a; color:#fff; }
   .cs-cell.sel2, .cs-wide.sel2{ box-shadow:0 0 0 calc(var(--u)*1) var(--ink), 0 0 0 calc(var(--u)*3) #3a8dff; }
@@ -2708,7 +2710,7 @@ SPRITE_SRC.inspSide = ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAABgCA
         const key=(c?c.id:e.kind)+'|'+p.cs.ready+'|'+p.src, el=$('csSide'+k);
         if(el.dataset.key===key) return;   // only redraw when it changes, so the slide-in plays once
         el.dataset.key=key;
-        el.innerHTML=`<span class="side-tag">${k+1}P <br>${escapeHtml(srcLabel(p.src))}</span><div class="side-por">${pic}</div><span class="side-name">${escapeHtml(name)}</span><span class="side-line">${escapeHtml(line)}</span><span class="side-state${p.cs.ready?' ready':''}">${p.cs.ready?'READY!':'PICKING...'}</span>`;
+        el.innerHTML=`<span class="side-tag">${k+1}P <br>${escapeHtml(srcLabel(p.src))}</span><div class="side-pc"><div class="side-por">${pic}</div><span class="side-state ready">${p.cs.ready?'READY!':''}</span></div><span class="side-name">${escapeHtml(name)}</span><span class="side-line">${escapeHtml(line)}</span>`;
       });
       return;
     }
