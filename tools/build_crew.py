@@ -35,6 +35,14 @@ CREW = [  # id, name, line shown on the select screen
 FACE_BOX = {"oprah": (0.22, 0.29, 0.78, 0.85)}  # her portrait has a speech bubble up top
 def uri(img):
     b = io.BytesIO(); img.save(b, "PNG"); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+def ending_uri(cid):
+    hq = root / "art" / "endings_hq" / f"{cid}.png"
+    if hq.exists():
+        im = Image.open(hq).convert("RGB")
+        if im.width > 1024: im = im.resize((1024, round(im.height * 1024 / im.width)), Image.LANCZOS)
+        b = io.BytesIO(); im.save(b, "JPEG", quality=90); return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+    f = next(f for f in (root / "art" / "canva" / f"ending_{cid}_raw.png", root / "art" / "canva" / "ending_generic_raw.png") if f.exists())
+    return uri(Image.open(f).convert("RGB"))
 PINK_OUTFITS = {"taylor"}
 GREEN_SCREEN = {"brett", "serena"}   # drawn on a green background (pink/red outfits): key out the green instead of magenta
 def key_out(img, strict=False, green=False):
@@ -76,8 +84,8 @@ for cid, name, line in CREW:
         "portrait": uri(portrait), "face": uri(face),
         # "A Job Well Done" ending: this hero at the bar with the Inspector (art/canva/ending_<id>_raw.png).
         # Franchise characters (and anyone without a scene) get ending_generic: the Inspector's toast.
-        "ending": uri(Image.open(next(f for f in (root / "art" / "canva" / f"ending_{cid}_raw.png",
-                                                 root / "art" / "canva" / "ending_generic_raw.png") if f.exists())).convert("RGB")),
+        # Full-size originals in art/endings_hq/<id>.png win over the 200px Canva previews.
+        "ending": ending_uri(cid),
         "down": {"idle": uri(w[0]), "walk": [uri(w[0]), uri(w[1]), uri(w[0]), uri(w[2])]},
         "up": {"idle": uri(w[3]), "walk": [uri(w[3]), uri(w[4]), uri(w[3]), uri(ImageOps.mirror(w[4]))]},
         "side": {"idle": uri(w[5]), "walk": [uri(w[6]), uri(w[5]), uri(w[7]), uri(w[5])]},
