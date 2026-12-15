@@ -16,6 +16,10 @@ big = Image.new("RGB", (src.width * 2, src.height * 2))
 for i in range(2):
     for j in range(2): big.paste(src, (i * src.width, j * src.height))
 t = big.resize((128, 128), Image.BOX)
+# lighter, beige jute (the real blanket reads tan against dark soil): re-centre the colour, keep the texture contrast
+arr = np.asarray(t).astype(float); mean = arr.reshape(-1, 3).mean(0)
+arr = np.array([182, 148, 110]) + (arr - mean) * 1.1
+t = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 t.save(root / "art/blanket4.png")
 # roll
 a = np.asarray(Image.open(root / "art/hq/roll16.png").convert("RGB")).astype(int)
