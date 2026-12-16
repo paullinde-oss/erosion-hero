@@ -1,12 +1,14 @@
   // =====================================================================
   //  BMP WRESTLE FEST: a secret 90s-arcade wrestling match. Pick Hogan and Brett in Stakes Only.
-  //  B = punch, A = kick (up close: grapple), A+B = jump (B/A in the air = jump kick), hold away = block,
-  //  double-tap left/right = run (B clothesline, A dropkick, bounce off the ropes).
+  //  B = punch, A = kick (up close: grapple), A+B = jump (B/A in the air = jump kick),
+  //  hold away from a nearby opponent = block (stand your ground), double-tap left/right = run
+  //  (B clothesline, A dropkick, bounce off the ropes).
   //  Grapple: mash A/B. Let go = body slam, hold toward = suplex, hold up/down = signature move.
   //  Big moves need more mashing; out-mash the attacker to block or counter.
   //  A in a front corner = climb the turnbuckle; A/B up top = dive (elbow drop on a downed opponent).
-  //  Hold down at the front ropes = roll out of the ring; hold up outside = roll back in.
-  //  A next to a downed opponent (both in the ring) = pin. The referee counts 1-2-3.
+  //  Hold toward the ropes at the edge of the ring = roll out (front or sides); hold toward the ring = roll in.
+  //  A next to a downed opponent (both in the ring) = pin. Healthy wrestlers often kick out; the ref counts 1-2-3.
+  //  Names here all start with wr: this file shares the game's scope (build.py checks for clashes).
   // =====================================================================
   const WR=(typeof WRESTLE_SRC!=='undefined')?WRESTLE_SRC:null;
   const WR_IMG={};
@@ -20,20 +22,24 @@
   }
   let wrestle=false, wr=null;
   const isWrestlePair=()=>!!WR && P.length===2 && [P[0].hero.id,P[1].hero.id].sort().join()==='brett,hogan';
-  // Geometry (logical px). The 1152x864 arena is drawn at 256x192 below a 48px HUD (1 logical px = 4.5 art px).
-  // Ring mat: back edge y=362, front edge y=655; left edge x 170 -> 48, right edge x 985 -> 1105 (art px).
-  const WR_TOP=48, WR_Z0=146, WR_Z1=190, WR_OUT0=226, WR_OUT1=236, WR_WALK=46, WR_DEPTH=30, WR_RUN=104;
-  const wrBounds=z=>{ const t=(z-128.4)/65.2; return [37.8-27.1*t+12, 218.9+26.7*t-12]; };
-  const WR_PERCH=[{x:29.5, side:-1}, {x:226.5, side:1}];   // front corners, feet on the middle turnbuckle
-  const WR_PERCH_Z=189, WR_PERCH_Y=WR_PERCH_Z-(WR_TOP+530/4.5);
-  const SIG={hogan:{name:'BIG LEG DROP!', kind:'legdrop'}, brett:{name:'PINK LEG LOCK!', kind:'leglock'}};
+  // Geometry (logical px). The 1152x864 arena is drawn at 256x192 below a 48px HUD (1 logical px = 4.5 art px);
+  // wrestlers are 44px tall. Ring mat: back edge y=362, front edge y=655; left edge x 170 -> 48, right 985 -> 1105.
+  // Ring skirt (outside floor stops here): back y=370 x 150..1000, bottom y=790 x 40..1110.
+  const WR_TOP=48, WR_Z0=133, WR_Z1=191, WR_WALK=34, WR_DEPTH=24, WR_RUN=76, WR_DZ=7;
+  const wrBounds=z=>{ const t=(z-128.4)/65.2; return [37.8-27.1*t+7, 218.9+26.7*t-7]; };
+  const WR_SK=223.6, WR_OZ0=141, WR_OZ1=238;   // skirt bottom z; outside floor z range
+  const wrSkirt=z=>{ const t=clamp((z-130.2)/(WR_SK-130.2),0,1); return [33.3-24.4*t, 222.2+24.4*t]; };
+  const wrOutOK=(x,z)=>{ if(z<WR_OZ0||z>WR_OZ1||x<4||x>252) return false; if(z>=WR_SK) return true; const [a,b]=wrSkirt(z); return x<=a-3||x>=b+3; };
+  const WR_PERCH=[{x:26, side:-1}, {x:230, side:1}];   // front corners, feet on the middle turnbuckle
+  const WR_PERCH_Z=190, WR_PERCH_Y=WR_PERCH_Z-(WR_TOP+525/4.5);
+  const WR_SIG={hogan:{name:'BIG LEG DROP!', kind:'legdrop'}, brett:{name:'PINK LEG LOCK!', kind:'leglock'}};
   function startWrestle(){
     wrArt(); startSound(); duel=true; coop=true; wrestle=true;
     basins=[]; obstacles=[]; stakes=[]; particles=[]; popups=[]; banner=null; duelWin=null;
-    const mk=(p,k)=>({p, who:p.hero.id, x:k?168:88, z:168, y:0, face:k?-1:1, st:'idle', t:0, hp:100, out:false,
-      run:0, kb:0, combo:0, comboT:0, downT:0, esc:0, prev:{}, tap:{left:-9,right:-9}, didHit:false, flash:0, block:0, edge:0, fr:null, jk:false});
-    wr={phase:'intro', t:0, w:[mk(P[0],0), mk(P[1],1)], pin:null, move:null, winner:null, winT:0, outT:0, outNag:0,
-      ref:{x:128, z:152, face:1, t:0, fr:'idle', side:1, at:false}};
+    const mk=(p,k)=>({p, who:p.hero.id, x:k?160:96, z:165, y:0, face:k?-1:1, st:'idle', t:0, hp:100, out:false,
+      run:0, kb:0, combo:0, comboT:0, downT:0, esc:0, prev:{}, tap:{left:-9,right:-9}, didHit:false, flash:0, block:0, edge:0, edgeK:'', fr:null, jk:false, dz:0, dx:0});
+    wr={phase:'intro', t:0, w:[mk(P[0],0), mk(P[1],1)], pin:null, move:null, lock:null, winner:null, winT:0, outT:0, outNag:0,
+      ref:{x:128, z:142, face:1, t:0, fr:'idle', tx:128, tz:142, wait:1, at:false}};
     P.forEach(p=>{ p.lives=1; p.inv=0; p.out=false; });
     score=0; lives=0;
     hideAll(); state='PLAYING';
@@ -50,27 +56,34 @@
   }
   const wrCanAct=o=>o.st==='idle'||o.st==='walk'||o.st==='run';
   const wrStanding=o=>['idle','walk','run','punch','kick','hit','taunt'].includes(o.st);
-  function wrClamp(o){
-    if(o.out){ o.z=clamp(o.z,WR_OUT0,WR_OUT1); o.x=clamp(o.x,10,246); }
-    else { o.z=clamp(o.z,WR_Z0,WR_Z1); const [a,b]=wrBounds(o.z); o.x=clamp(o.x,a,b); }
+  // keep a wrestler on the floor he's on: inside the ropes, or on the floor around the ring
+  function wrClamp(o, px, pz){
+    if(!o.out){ o.z=clamp(o.z,WR_Z0,WR_Z1); const [a,b]=wrBounds(o.z); o.x=clamp(o.x,a,b); return; }
+    o.z=clamp(o.z,WR_OZ0,WR_OZ1); o.x=clamp(o.x,4,252);
+    if(wrOutOK(o.x,o.z)) return;
+    if(o.z<WR_SK && pz!=null && pz<WR_SK){ const [a,b]=wrSkirt(o.z), xs=(px??o.x)<128?Math.min(o.x,a-3):Math.max(o.x,b+3); if(wrOutOK(xs,o.z)){ o.x=xs; return; } }   // slide along the ring skirt
+    if(px!=null && wrOutOK(px,o.z)){ o.x=px; return; }
+    if(pz!=null && wrOutOK(o.x,pz)){ o.z=pz; return; }
+    if(px!=null && wrOutOK(px,pz)){ o.x=px; o.z=pz; return; }
+    const [a,b]=wrSkirt(o.z); o.x=o.x<128?a-3:b+3; if(!wrOutOK(o.x,o.z)) o.z=WR_SK;   // fallback: nearest floor
   }
-  const wrReach=(o,opp,r)=>{ const d=(opp.x-o.x)*o.face; return o.out===opp.out && d>-2 && d<r && Math.abs(opp.z-o.z)<11; };
+  const wrReach=(o,opp,r)=>{ const d=(opp.x-o.x)*o.face; return o.out===opp.out && d>-1 && d<r && Math.abs(opp.z-o.z)<WR_DZ; };
   const wrSetSt=(o,st)=>{ o.st=st; o.t=0; o.didHit=false; };
   function wrKnockDown(o, face, push){
     o.fy0=o.y; wrSetSt(o,'fall'); o.combo=0; o.face=face; o.kb=push;
   }
   function wrHit(att, o, dmg, push, knock){
-    if(['down','fall','pinned','getup','move','roll','leap','pin','victory'].includes(o.st)) return false;
+    if(['down','fall','pinned','getup','move','roll','leap','pin','victory','lockup'].includes(o.st)) return false;
     const fromFront=Math.sign(att.x-o.x)===o.face;
     if(o.block>0 && fromFront && !knock){   // blocked: chip damage, small push back
-      o.hp=Math.max(1,o.hp-1); o.kb=att.face*push*0.5; o.flash=0.08;
-      burst((o.x+att.x)/2, o.z-52, 6, ['#fff','#cfe6f2'], 40, 0.25);
-      Snd.tone(1400,0.04,{gain:0.04}); return true;
+      o.hp=Math.max(1,o.hp-1); o.kb=att.face*push*0.4; o.flash=0.08; o.blockT=0.2;
+      burst((o.x+att.x)/2, o.z-26, 6, ['#fff','#cfe6f2'], 30, 0.25);
+      Snd.tone(1400,0.04,{gain:0.04}); Snd.tone(900,0.05,{gain:0.03}); return true;
     }
     o.hp=Math.max(0,o.hp-dmg); o.kb=att.face*push; o.flash=0.12; o.combo++; o.comboT=1.1;
-    burst(o.x-att.face*6, o.z-o.y-56, 10, ['#fff','#ffd23a','#ff6a3a'], 70, 0.35);
-    wrSmack(); shake(knock?3:1.5, knock?0.25:0.12);
-    const air=o.y>3||o.st==='perch'||o.st==='climb';
+    burst(o.x-att.face*3, o.z-o.y-28, 8, ['#fff','#ffd23a','#ff6a3a'], 50, 0.3);
+    wrSmack(); shake(knock?2.5:1.2, knock?0.22:0.1);
+    const air=o.y>2||o.st==='perch'||o.st==='climb';
     if(knock || air || o.combo>=4 || o.hp<=0) wrKnockDown(o, -att.face, att.face*push*1.4);
     else { wrSetSt(o,'hit'); o.face=-att.face; }
     return true;
@@ -92,79 +105,76 @@
     }
     if(wr.move) wrUpdateMove(dt);
     for(const o of wr.w){
-      const opp=o===A?B:A, {h,e}=wrInput(o);
-      o.t+=dt; if(o.flash>0) o.flash-=dt; if(o.comboT>0){ o.comboT-=dt; if(o.comboT<=0) o.combo=0; }
+      const opp=o===A?B:A, {h,e}=wrInput(o), px=o.x, pz=o.z;
+      o.t+=dt; if(o.flash>0) o.flash-=dt; if(o.blockT>0) o.blockT-=dt; if(o.comboT>0){ o.comboT-=dt; if(o.comboT<=0) o.combo=0; }
       if(o.st==='move'){ if(o===wr.move?.on && (e.wa||e.wb)) wr.move.mash++; continue; }
-      if(o.kb){ o.x+=o.kb*dt*6; o.kb*=Math.pow(0.02,dt); if(Math.abs(o.kb)<0.5) o.kb=0; }
+      if(o.kb){ o.x+=o.kb*dt*4; o.kb*=Math.pow(0.02,dt); if(Math.abs(o.kb)<0.4) o.kb=0; }
       const dx=(h.right?1:0)-(h.left?1:0), dz=(h.down?1:0)-(h.up?1:0);
       for(const d of ['left','right']) if(e[d]){   // double tap = run
         if(wrCanAct(o) && gameTime-o.tap[d]<0.28){ wrSetSt(o,'run'); o.run=d==='right'?1:-1; o.face=o.run; }
         o.tap[d]=gameTime;
       }
-      o.block=0;
+      o.block=0; o.dx=0; o.dz=0;
       const dist=Math.abs(opp.x-o.x), dzz=Math.abs(opp.z-o.z), same=o.out===opp.out;
       switch(o.st){
         case 'idle': case 'walk': {
           o.face=opp.x>=o.x?1:-1;
-          o.block=(dx && dx===-o.face)?1:0;
-          o.x+=dx*WR_WALK*dt*(o.block?0.6:1); o.z+=dz*WR_DEPTH*dt;
-          const mv=dx||dz; if(mv&&o.st==='idle') o.st='walk'; else if(!mv&&o.st==='walk') o.st='idle';
-          // roll out under the bottom rope / back in
-          if(!o.out && o.z>=WR_Z1-0.5 && h.down || o.out && o.z<=WR_OUT0+0.5 && h.up) o.edge+=dt; else o.edge=0;
-          if(o.edge>0.3){ o.edge=0; wrStartRoll(o); break; }
-          const corner=!o.out && o.z>WR_Z1-9 && WR_PERCH.find(c=>Math.abs(o.x-c.x)<15);
+          // hold away with the opponent close = block and stand your ground; far away it just walks
+          o.block=(dx && dx===-o.face && same && dist<64 && dzz<16 && opp.st!=='down')?1:0;
+          if(!o.block){ o.x+=dx*WR_WALK*dt; o.z+=dz*WR_DEPTH*dt; o.dx=dx; o.dz=dz; }
+          const mv=!o.block&&(dx||dz); if(mv&&o.st==='idle') o.st='walk'; else if(!mv&&o.st==='walk') o.st='idle';
+          if(wrEdge(o,h,dx,dz,dt)) break;
+          const corner=!o.out && o.z>WR_Z1-6 && WR_PERCH.find(c=>Math.abs(o.x-c.x)<9);
           if((e.wa&&h.wb)||(e.wb&&h.wa)){ wrStartJump(o); }
           else if(e.wb){ wrSetSt(o,'punch'); }
           else if(e.wa){
-            if(same && !o.out && !opp.out && opp.st==='down' && dist<34 && dzz<12) wrPin(o,opp);
-            else if(same && wrStanding(opp) && dist<27 && dzz<10) wrStartLockup(o,opp);
-            else if(corner && !(same && dist<44 && dzz<14)) wrStartClimb(o,corner);
+            if(same && !o.out && opp.st==='down' && dist<20 && dzz<8) wrPin(o,opp);
+            else if(same && wrStanding(opp) && dist<16 && dzz<WR_DZ) wrStartLockup(o,opp);
+            else if(corner && !(same && dist<24 && dzz<10)) wrStartClimb(o,corner);
             else wrSetSt(o,'kick');
           }
           break;
         }
         case 'run': {
           o.x+=o.run*WR_RUN*dt; o.z+=dz*WR_DEPTH*0.6*dt;
-          const [x0,x1]=o.out?[10,246]:wrBounds(o.z);
-          if((o.run>0&&o.x>=x1)||(o.run<0&&o.x<=x0)){
-            if(o.out){ wrSetSt(o,'idle'); }
-            else { o.run*=-1; o.face=o.run; Snd.tone(150,0.18,{type:'triangle',slide:260,gain:0.08}); }   // off the ropes
-          }
+          if(o.out){ const ox=o.x; wrClamp(o,px,pz); if(o.x!==ox) wrSetSt(o,'idle'); }
+          else { const [x0,x1]=wrBounds(o.z);
+            if((o.run>0&&o.x>=x1)||(o.run<0&&o.x<=x0)){ o.run*=-1; o.face=o.run; Snd.tone(150,0.18,{type:'triangle',slide:260,gain:0.08}); } }   // off the ropes
           if(o.st!=='run') break;
           if((dx && dx===-o.run && o.t>0.15) || o.t>2.6) wrSetSt(o,'idle');
           else if(e.wb) wrSetSt(o,'runhit');
           else if(e.wa) wrSetSt(o,'dropkick');
-          else if(same && dist<14 && dzz<8 && wrCanAct(opp)){ wrSetSt(o,'idle'); o.kb=-o.run*4; }   // bump
+          else if(same && dist<8 && dzz<5 && wrCanAct(opp)){ wrSetSt(o,'idle'); o.kb=-o.run*3; }   // bump
           break;
         }
         case 'punch':
           if(e.wa && o.t<0.09){ wrStartJump(o); break; }
-          if(!o.didHit && o.t>0.08){ o.didHit=true; if(wrReach(o,opp,38)) wrHit(o,opp,4,2.5,false); }
+          if(!o.didHit && o.t>0.08){ o.didHit=true; if(wrReach(o,opp,20)) wrHit(o,opp,4,1.6,false); }
           if(o.t>0.28) wrSetSt(o,'idle');
           break;
         case 'kick':
           if(e.wb && o.t<0.09){ wrStartJump(o); break; }
-          if(o.t<0.18) o.x+=o.face*8*dt;
-          if(!o.didHit && o.t>0.17){ o.didHit=true; if(wrReach(o,opp,44)) wrHit(o,opp,7,7,false); }
+          if(o.t<0.18) o.x+=o.face*5*dt;
+          if(!o.didHit && o.t>0.17){ o.didHit=true; if(wrReach(o,opp,23)) wrHit(o,opp,7,4,false); }
           if(o.t>0.46) wrSetSt(o,'idle');
           break;
         case 'runhit':   // running clothesline
           o.x+=o.run*WR_RUN*0.7*dt*Math.max(0,1-o.t*3);
-          if(!o.didHit && o.t>0.05 && o.t<0.25 && wrReach(o,opp,36)){ o.didHit=true; wrHit(o,opp,11,10,true); }
+          if(!o.didHit && o.t>0.05 && o.t<0.25 && wrReach(o,opp,19)){ o.didHit=true; wrHit(o,opp,11,6,true); }
           if(o.t>0.4) wrSetSt(o,'idle');
           break;
         case 'dropkick': {
-          const u=Math.min(1,o.t/0.5); o.y=16*Math.sin(Math.PI*u);
+          const u=Math.min(1,o.t/0.5); o.y=9*Math.sin(Math.PI*u);
           o.x+=o.run*WR_RUN*0.8*dt*(1-u);
-          if(!o.didHit && u>0.15 && u<0.8 && wrReach(o,opp,40)){ o.didHit=true; wrHit(o,opp,12,10,true); }
+          if(!o.didHit && u>0.15 && u<0.8 && wrReach(o,opp,21)){ o.didHit=true; wrHit(o,opp,12,6,true); }
           if(u>=1){ o.y=0; wrSetSt(o,'getup'); o.downT=0.25; }
           break;
         }
         case 'jump': {
-          const u=Math.min(1,o.t/0.6); o.y=26*Math.sin(Math.PI*u);
+          const u=Math.min(1,o.t/0.6); o.y=15*Math.sin(Math.PI*u);
           o.x+=dx*WR_WALK*1.2*dt;
           if(!o.jk && (e.wa||e.wb) && u<0.75){ o.jk=true; o.didHit=false; }
-          if(o.jk && !o.didHit && o.y>4 && wrReach(o,opp,40)){ o.didHit=true; wrHit(o,opp,10,8,true); }
+          if(o.jk && !o.didHit && o.y>2 && wrReach(o,opp,21)){ o.didHit=true; wrHit(o,opp,10,5,true); }
           if(u>=1){ o.y=0; o.jk=false; wrSetSt(o,'idle'); }
           break;
         }
@@ -177,17 +187,17 @@
         case 'perch':
           o.x=o.corner.x; o.z=WR_PERCH_Z; o.y=WR_PERCH_Y; o.face=-o.corner.side;
           if(e.wa||e.wb) wrStartLeap(o,opp);
-          else if(h.down||(dx===o.corner.side)||o.t>4){ o.y=0; wrSetSt(o,'idle'); o.x-=o.corner.side*6; }
+          else if(h.down||(dx===o.corner.side)||o.t>4){ o.y=0; wrSetSt(o,'idle'); o.x-=o.corner.side*4; }
           break;
         case 'leap': wrUpdateLeap(o,opp); break;
         case 'roll': {
-          const u=Math.min(1,o.t/0.55); o.z=lerp(o.rz0,o.rz1,u); o.y=10*Math.sin(Math.PI*u);
-          if(u>=1){ o.y=0; o.out=o.rz1>WR_Z1; wrSetSt(o,'idle'); }
+          const u=Math.min(1,o.t/0.55); o.x=lerp(o.rx0,o.rx1,u); o.z=lerp(o.rz0,o.rz1,u); o.y=6*Math.sin(Math.PI*u);
+          if(u>=1){ o.y=0; o.out=o.rOut; wrSetSt(o,'idle'); }
           break;
         }
         case 'hit': if(o.t>0.32) wrSetSt(o,'idle'); break;
         case 'fall': {
-          const u=Math.min(1,o.t/0.45); o.y=(o.fy0||0)*(1-u)+10*Math.sin(Math.PI*u);
+          const u=Math.min(1,o.t/0.45); o.y=(o.fy0||0)*(1-u)+6*Math.sin(Math.PI*u);
           if(u>=1){ o.y=0; wrSetSt(o,'down'); o.downT=1.4+(100-o.hp)/80; wrThud(); shake(2,0.2); }
           break;
         }
@@ -199,47 +209,63 @@
         case 'getup': if(o.t>(o.downT<0.5?o.downT:0.4)){ o.downT=0; wrSetSt(o,'idle'); } break;
         case 'taunt': if(o.t>0.8) wrSetSt(o,'idle'); break;
         case 'lockup': break;   // driven by wr.lock below
-        case 'pin': break;
+        case 'pin': if(o.t>0.5 && (e.left||e.right||e.up||e.down) && wr.pin){ wrBreakPin(); } break;   // let go
         case 'pinned': if(e.wa||e.wb) o.esc++; break;
       }
-      if(o.st!=='climb' && o.st!=='perch' && o.st!=='leap' && o.st!=='roll') wrClamp(o);
+      if(o.st!=='climb' && o.st!=='perch' && o.st!=='leap' && o.st!=='roll') wrClamp(o,px,pz);
     }
     if(wr.lock) wrUpdateLockup(dt);
     // keep them from standing inside each other
-    if(wrCanAct(A)&&wrCanAct(B)&&A.out===B.out&&Math.abs(A.z-B.z)<10){ const d=B.x-A.x, m=24; if(Math.abs(d)<m){ const s=(m-Math.abs(d))/2*(d>=0?1:-1); A.x-=s; B.x+=s; wrClamp(A); wrClamp(B); } }
+    if(wrCanAct(A)&&wrCanAct(B)&&A.out===B.out&&Math.abs(A.z-B.z)<WR_DZ){ const d=B.x-A.x, m=12; if(Math.abs(d)<m){ const s=(m-Math.abs(d))/2*(d>=0?1:-1); A.x-=s; B.x+=s; wrClamp(A); wrClamp(B); } }
     if(wr.pin) wrUpdatePin(dt);
     wrUpdateOutside(dt);
     wrUpdateRef(dt);
   }
-  // ---------- jump / corners / rolling ----------
+  // ---------- leaving and entering the ring ----------
+  function wrEdge(o,h,dx,dz,dt){   // hold toward the ropes at the edge (or toward the ring from outside) to roll
+    let k='', tx=o.x, tz=o.z, out=!o.out;
+    if(!o.out){
+      const [a,b]=wrBounds(o.z);
+      if(dz>0 && o.z>=WR_Z1-0.5){ k='front'; tz=WR_SK+4; }
+      else if(dx<0 && o.x<=a+0.5 && o.z<205){ const zz=Math.max(o.z,WR_OZ0); const s=wrSkirt(zz)[0]-9; if(s>=8){ k='left'; tx=s; tz=zz; } }
+      else if(dx>0 && o.x>=b-0.5 && o.z<205){ const zz=Math.max(o.z,WR_OZ0); const s=wrSkirt(zz)[1]+9; if(s<=248){ k='right'; tx=s; tz=zz; } }
+    } else {
+      const [sa,sb]=wrSkirt(o.z);
+      if(dz<0 && o.z<=WR_SK+0.5 && o.x>sa && o.x<sb){ k='front'; tz=WR_Z1-1; }
+      else if(dx>0 && o.z<WR_SK && o.x<128 && o.x>=sa-3.5){ k='left'; tz=clamp(o.z,WR_Z0,WR_Z1); tx=wrBounds(tz)[0]+2; }
+      else if(dx<0 && o.z<WR_SK && o.x>128 && o.x<=sb+3.5){ k='right'; tz=clamp(o.z,WR_Z0,WR_Z1); tx=wrBounds(tz)[1]-2; }
+      if(k){ const [a,b]=wrBounds(tz); tx=clamp(tx,a,b); }
+    }
+    if(!k || k!==o.edgeK){ o.edgeK=k; o.edge=0; return false; }
+    o.edge+=dt; if(o.edge<0.3) return false;
+    o.edge=0; o.edgeK=''; wrStartRoll(o,tx,tz,out); return true;
+  }
+  function wrStartRoll(o,tx,tz,out){ wrSetSt(o,'roll'); o.rx0=o.x; o.rz0=o.z; o.rx1=tx; o.rz1=tz; o.rOut=out; o.face=tx>o.x+1?1:tx<o.x-1?-1:o.face; }
+  // ---------- jump / corners ----------
   function wrStartJump(o){ wrSetSt(o,'jump'); o.jk=false; Snd.tone(330,0.12,{type:'square',slide:660,gain:0.04}); }
   function wrStartClimb(o,c){ wrSetSt(o,'climb'); o.corner=c; o.cx0=o.x; o.cz0=o.z; o.face=c.side; }
-  function wrStartRoll(o){
-    wrSetSt(o,'roll'); o.rz0=o.z; o.rz1=o.out?WR_Z1-2:WR_OUT0+4;
-    if(o.out){ const [a,b]=wrBounds(WR_Z1); o.x=clamp(o.x,a,b); }
-  }
   function wrStartLeap(o,opp){
     const elbow=!opp.out && opp.st==='down';
     wrSetSt(o,'leap'); o.lk=elbow?'elbowdrop':'dive';
-    let tx=opp.out?128:opp.x, tz=opp.out?168:opp.z;
-    const d=tx-o.x; if(Math.abs(d)>110) tx=o.x+Math.sign(d)*110;
-    if(Math.sign(tx-o.x)===o.corner.side) tx=o.x-o.corner.side*30;   // always into the ring
-    const [a,b]=wrBounds(tz); o.lx0=o.x; o.lz0=o.z; o.ly0=o.y; o.tx=clamp(tx,a,b); o.tz=clamp(tz,WR_Z0,WR_Z1);
+    let tx=opp.out?128:opp.x, tz=opp.out?165:opp.z;
+    const d=tx-o.x; if(Math.abs(d)>90) tx=o.x+Math.sign(d)*90;
+    if(Math.sign(tx-o.x)===o.corner.side) tx=o.x-o.corner.side*20;   // always into the ring
+    tz=clamp(tz,WR_Z0,WR_Z1); const [a,b]=wrBounds(tz); o.lx0=o.x; o.lz0=o.z; o.ly0=o.y; o.tx=clamp(tx,a,b); o.tz=tz;
     o.face=o.tx>=o.x?1:-1; Snd.tone(392,0.3,{type:'square',slide:900,gain:0.05});
   }
   function wrUpdateLeap(o,opp){
     const u=Math.min(1,o.t/0.62);
-    o.x=lerp(o.lx0,o.tx,u); o.z=lerp(o.lz0,o.tz,u); o.y=o.ly0*(1-u)+30*Math.sin(Math.PI*u);
+    o.x=lerp(o.lx0,o.tx,u); o.z=lerp(o.lz0,o.tz,u); o.y=o.ly0*(1-u)+16*Math.sin(Math.PI*u);
     if(u<1) return;
     o.y=0;
-    const hit=!opp.out && Math.abs(opp.x-o.x)<26 && Math.abs(opp.z-o.z)<13;
+    const hit=!opp.out && Math.abs(opp.x-o.x)<14 && Math.abs(opp.z-o.z)<8;
     if(hit && o.lk==='elbowdrop' && opp.st==='down'){
       opp.hp=Math.max(0,opp.hp-16); opp.downT=Math.max(opp.downT,opp.t+1.2); opp.flash=0.15;
-      burst(opp.x, opp.z-14, 16, ['#fff','#ffd23a','#ff6a3a'], 90, 0.4); wrThud(true); shake(4,0.35);
+      burst(opp.x, opp.z-7, 14, ['#fff','#ffd23a','#ff6a3a'], 60, 0.4); wrThud(true); shake(4,0.35);
       wrSetSt(o,'getup'); o.downT=0.45;
     } else if(hit && o.lk==='dive' && !['down','fall','move','pinned','roll'].includes(opp.st)){
-      opp.hp=Math.max(0,opp.hp-14); wrKnockDown(opp, -o.face, o.face*8); opp.flash=0.15;
-      burst(opp.x, opp.z-50, 16, ['#fff','#ffd23a','#ff6a3a'], 90, 0.4); wrSmack(); wrThud(true); shake(4,0.35);
+      opp.hp=Math.max(0,opp.hp-14); wrKnockDown(opp, -o.face, o.face*5); opp.flash=0.15;
+      burst(opp.x, opp.z-25, 14, ['#fff','#ffd23a','#ff6a3a'], 60, 0.4); wrSmack(); wrThud(true); shake(4,0.35);
       wrSetSt(o,'down'); o.downT=0.6;
     } else {   // missed!
       o.hp=Math.max(0,o.hp-8); wrThud(true); shake(3,0.3); wrBan('MISSED!','bad',0.9);
@@ -248,10 +274,13 @@
     wrClamp(o);
   }
   // ---------- grapples ----------
+  const WR_LOCK=13;   // half the gap between two wrestlers locked up (hands on shoulders)
   function wrStartLockup(o,opp){
     wrSetSt(o,'lockup'); wrSetSt(opp,'lockup'); o.y=opp.y=0;
-    const m=(o.x+opp.x)/2, f=opp.x>=o.x?1:-1;
-    o.face=f; opp.face=-f; o.x=m-f*17; opp.x=m+f*17; opp.z=o.z;
+    const f=opp.x>=o.x?1:-1;
+    let m=(o.x+opp.x)/2; const z=(o.z+opp.z)/2;
+    if(!o.out){ const [a,b]=wrBounds(z); m=clamp(m,a+WR_LOCK,b-WR_LOCK); }
+    o.face=f; opp.face=-f; o.x=m-f*WR_LOCK; opp.x=m+f*WR_LOCK; o.z=opp.z=z;
     wr.lock={by:o, on:opp, t:0, a:0, d:0};
     Snd.tone(180,0.1,{type:'square',gain:0.05});
   }
@@ -260,66 +289,71 @@
     if(by.prev.wa&&!L.pa || by.prev.wb&&!L.pb) L.a++;
     if(on.prev.wa&&!L.qa || on.prev.wb&&!L.qb) L.d++;
     L.pa=by.prev.wa; L.pb=by.prev.wb; L.qa=on.prev.wa; L.qb=on.prev.wb;
-    if(Math.floor(L.t*8)!==Math.floor((L.t-dt)*8)){ const s=Math.sin(L.t*30)*1.2; by.x+=s; on.x+=s; }   // struggle
+    // tug of war: the pair leans toward whoever is losing the mash
+    const lean=clamp((L.a-L.d)*0.6,-4,4)*by.face, mid=L.mid??(L.mid=(by.x+on.x)/2), wob=Math.sin(L.t*22)*0.6;
+    by.x=mid-by.face*WR_LOCK+lean+wob; on.x=mid+by.face*WR_LOCK+lean+wob;
     if(L.t<1.0) return;
     wr.lock=null;
     const h=by.p.raw||{}, toward=by.face>0?h.right:h.left, sig=h.up||h.down;
     const kind=sig?'special':toward?'suplex':'slam';
     const margin=L.a-L.d+1+Math.round((100-on.hp)/25);
     const need=kind==='slam'?0:kind==='suplex'?2:(on.hp<=35?1:4);
-    if(margin>=need) return wrStartMove(kind==='special'?SIG[by.who].kind:kind, by, on);
+    if(margin>=need) return wrStartMove(kind==='special'?WR_SIG[by.who].kind:kind, by, on);
     if(L.d-L.a>=3){ wrBan('COUNTER!','info',0.9); return wrStartMove('slam', on, by); }
     wrBan('BLOCKED!','info',0.8);
-    wrSetSt(by,'idle'); wrSetSt(on,'idle'); by.kb=-by.face*7; on.kb=-on.face*7;
+    wrSetSt(by,'idle'); wrSetSt(on,'idle'); by.kb=-by.face*5; on.kb=-on.face*5;
     Snd.tone(1200,0.05,{gain:0.05});
   }
   function wrStartMove(kind, by, on){
     wrSetSt(by,'move'); wrSetSt(on,'move'); by.y=on.y=0; on.face=-by.face;
-    wr.move={kind, by, on, t:0, x0:by.x, hits:0, mash:0, lift:clamp(by.z-WR_TOP-66,16,46)};
-    if(kind==='legdrop'||kind==='leglock') wrBan(`${by.p.hero.name}'S\n${SIG[by.who].name}`,'good',1.4);
+    if(!by.out){ const [a,b]=wrBounds(by.z), room=kind==='suplex'?-18:18; by.x=clamp(by.x, a+Math.max(0,-room*by.face), b-Math.max(0,room*by.face)); }
+    on.z=by.z;
+    wr.move={kind, by, on, t:0, x0:by.x, hits:0, mash:0, lift:38};
+    if(kind==='legdrop'||kind==='leglock') wrBan(`${by.p.hero.name}'S\n${WR_SIG[by.who].name}`,'good',1.4);
     else wrBan(kind==='suplex'?'SUPLEX!':'BODY SLAM!','info',0.9);
   }
   function wrImpact(m, dmg, big){
     const on=m.on; on.hp=Math.max(0,on.hp-dmg); on.flash=0.15; m.hits++;
-    burst(on.x, on.z-10, big?18:12, ['#fff','#ffd23a','#cfc4b0'], 80, 0.4); wrThud(true); shake(big?5:3.5, 0.35);
+    burst(on.x, on.z-5, big?14:10, ['#fff','#ffd23a','#cfc4b0'], 55, 0.4); wrThud(true); shake(big?5:3.5, 0.35);
   }
   function wrUpdateMove(dt){
     const m=wr.move, {by,on}=m; m.t+=dt; const t=m.t, f=by.face, L=m.lift;
-    const lift=(t0,t1)=>{   // lockup -> lift upside down -> held overhead
-      if(t<t0){ by.fr='lockup'; on.fr='lockup'; on.x=by.x+f*34; on.y=0; }
-      else if(t<t1){ const u=(t-t0)/(t1-t0); by.fr='slam-lift'; on.fr='thrown-up'; on.x=by.x+f*lerp(20,2,u); on.y=L*0.8*u; }
-      else { by.fr='slam-lift'; on.fr='held'; on.x=by.x; on.y=L; }
+    on.z=by.z+0.2;
+    const lift=(t0,t1)=>{   // lockup -> hoist him upside down -> press him overhead
+      if(t<t0){ by.fr='lockup'; on.fr='lockup'; on.face=-f; on.x=by.x+f*WR_LOCK*2; on.y=0; }
+      else if(t<t1){ const u=(t-t0)/(t1-t0); by.fr='slam-lift'; on.fr='thrown-up'; on.face=-f; on.x=by.x+f*lerp(10,1,u); on.y=lerp(4,L-26,u); }
+      else { by.fr='slam-lift'; on.fr='held'; on.face=f; on.x=by.x; on.y=L+Math.sin(t*18)*0.5; }
     };
-    const toss=(t0,t1,dist,dmg)=>{   // throw down in front
-      const u=Math.min(1,(t-t0)/(t1-t0)); on.fr=u<1?'thrown-air':'thrown-land'; by.fr='idle';
+    const toss=(t0,t1,dist,dmg)=>{   // throw him down in front
+      const u=Math.min(1,(t-t0)/(t1-t0)); on.fr=u<1?'thrown-air':'thrown-land'; by.fr=u<0.5?'slam-lift':'idle'; on.face=-f;
       on.x=by.x+f*dist*u; on.y=L*(1-u*u);
       if(u>=1 && m.hits===0) wrImpact(m,dmg);
     };
     switch(m.kind){
       case 'slam':
-        if(t<0.6) lift(0.15,0.4); else toss(0.6,0.78,30,12);
-        if(t>1.05) wrEndMove();
+        if(t<0.65) lift(0.15,0.4); else toss(0.65,0.82,16,12);
+        if(t>1.1) wrEndMove();
         break;
       case 'suplex':
-        if(t<0.2){ by.fr='lockup'; on.fr='lockup'; on.x=by.x+f*34; }
-        else if(t<0.72){ const u=(t-0.2)/0.52; by.fr='suplex'; on.fr='thrown-up'; on.x=by.x+f*lerp(22,-30,u); on.y=Math.max(0,62*Math.sin(Math.PI*u)); on.face=u<0.5?-f:f; }
-        else { if(!m.hits) wrImpact(m,16,true); on.fr='thrown-land'; on.x=by.x-f*30; on.y=0; on.face=f; by.fr=t<0.95?'suplex':'getup'; }
+        if(t<0.2){ by.fr='lockup'; on.fr='lockup'; on.face=-f; on.x=by.x+f*WR_LOCK*2; }
+        else if(t<0.72){ const u=(t-0.2)/0.52; by.fr=u<0.25?'slam-lift':'suplex'; on.fr='thrown-up'; on.x=by.x+f*lerp(10,-16,u); on.y=Math.max(0,34*Math.sin(Math.PI*u)); on.face=u<0.5?-f:f; }
+        else { if(!m.hits) wrImpact(m,16,true); on.fr='thrown-land'; on.x=by.x-f*16; on.y=0; on.face=-f; by.fr=t<0.95?'suplex':'getup'; }
         if(t>1.2) wrEndMove();
         break;
       case 'legdrop': {   // slam, then a flying leg drop across the chest
-        const onx=m.x0+f*28;
-        if(t<0.6) lift(0.15,0.4);
-        else if(t<0.9) toss(0.6,0.74,28,8);
-        else if(t<1.05){ by.fr='taunt'; on.fr='down'; }
-        else if(t<1.45){ const u=(t-1.05)/0.4; by.fr='special-1'; by.x=lerp(m.x0, onx-f*4, u); by.y=26*Math.sin(Math.PI*u)+4*u; on.fr='down'; }
+        const onx=m.x0+f*16;
+        if(t<0.65) lift(0.15,0.4);
+        else if(t<0.95) toss(0.65,0.8,16,8);
+        else if(t<1.1){ by.fr='taunt'; on.fr='down'; }
+        else if(t<1.5){ const u=(t-1.1)/0.4; by.fr='special-1'; by.x=lerp(m.x0, onx-f*2, u); by.y=14*Math.sin(Math.PI*u)+2*u; on.fr='down'; }
         else { if(m.hits<2) wrImpact(m,16,true); by.fr='special-2'; by.y=0; on.fr='pinned'; }
-        if(t>1.8) wrEndMove();
+        if(t>1.85) wrEndMove();
         break;
       }
       case 'leglock': {   // trip, step over the legs, sit back
-        if(t<0.15){ by.fr='lockup'; on.fr='lockup'; on.x=by.x+f*34; }
-        else if(t<0.42){ const u=(t-0.15)/0.27; by.fr='idle'; on.fr='thrown-air'; on.x=by.x+f*lerp(30,40,u); on.y=12*Math.sin(Math.PI*u); }
-        else if(t<0.85){ if(!m.hits) wrImpact(m,6); on.y=0; on.fr='down'; by.fr='special-1'; by.x=lerp(m.x0, m.x0+f*14, (t-0.42)/0.43); }
+        if(t<0.15){ by.fr='lockup'; on.fr='lockup'; on.face=-f; on.x=by.x+f*WR_LOCK*2; }
+        else if(t<0.42){ const u=(t-0.15)/0.27; by.fr='idle'; on.fr='thrown-air'; on.x=by.x+f*lerp(16,22,u); on.y=7*Math.sin(Math.PI*u); }
+        else if(t<0.85){ if(!m.hits) wrImpact(m,6); on.y=0; on.fr='down'; by.fr='special-1'; by.x=lerp(m.x0, m.x0+f*8, (t-0.42)/0.43); }
         else { by.fr='special-2'; on.fr='pinned';
           const k=Math.floor((t-0.85)/0.3); if(k>=0 && m.hits-1<=k && m.hits<6){ m.hits++; on.hp=Math.max(0,on.hp-3); on.flash=0.1; shake(1.5,0.12); Snd.tone(160,0.08,{type:'square',gain:0.05}); }
         }
@@ -338,18 +372,26 @@
   // ---------- pins, count-outs, the referee ----------
   function wrPin(o,opp){
     wrSetSt(o,'pin'); wrSetSt(opp,'pinned'); opp.esc=0;
-    o.face=-opp.face; o.x=opp.x+opp.face*4; o.z=opp.z+0.5; wrClamp(o); o.x=opp.x+opp.face*4;
+    o.face=-opp.face; o.z=opp.z+0.5; o.x=opp.x+opp.face*2;
+    // any downed wrestler can be pinned: the healthier he is, the fewer presses he needs and the likelier
+    // he snaps out of it on his own at two
     const need=opp.hp<=0?999:Math.max(2,Math.round(3+30*Math.pow(1-opp.hp/100,2)));
-    wr.pin={by:o, on:opp, t:0, n:0, need};
+    wr.pin={by:o, on:opp, t:0, n:0, need, wait:0, auto:opp.hp>0 && Math.random()<opp.hp/115};
     wr.ref.at=false;
+  }
+  function wrBreakPin(){
+    const pn=wr.pin; wr.pin=null;
+    wrSetSt(pn.by,'idle'); pn.by.x+=pn.on.face*7; wrClamp(pn.by);
+    if(pn.on.st==='pinned'){ wrSetSt(pn.on,'down'); pn.on.downT=0.5; }
   }
   function wrUpdatePin(dt){
     const pn=wr.pin;
-    if(pn.on.esc>=pn.need && pn.n<3){   // kick out!
+    if(pn.on.esc>=pn.need && pn.n<3 || pn.auto && pn.n>=2 && pn.t>=0.35+0.9+0.45){   // kick out!
       wrBan('KICK OUT!','info',0.9); wrThud();
-      wrSetSt(pn.on,'getup'); wrSetSt(pn.by,'idle'); pn.by.x+=pn.on.face*12; wrClamp(pn.by); wr.pin=null; return;
+      wrSetSt(pn.on,'getup'); pn.on.downT=0.35; wrBreakPin(); pn.by.kb=-pn.by.face*4; return;
     }
-    if(!wr.ref.at) return;   // the count starts when the referee gets there
+    pn.wait+=dt;
+    if(!wr.ref.at && pn.wait<1.2) return;   // the count starts when the referee gets there
     pn.t+=dt;
     const n=Math.min(3,Math.floor(pn.t/0.9)+(pn.t>=0.35?1:0));
     if(n>pn.n){ pn.n=n; if(n<3) sfx.count(); Snd.noise(0.05,{gain:0.12,freq:900}); }
@@ -364,54 +406,75 @@
     duelWin=w.p; wrBan(msg,'good',3.2); Snd.play('win');
   }
   function wrUpdateOutside(dt){
-    const outs=wr.w.filter(o=>o.out||o.st==='roll'&&o.rz0>WR_Z1);
+    const outs=wr.w.filter(o=>o.out||o.st==='roll'&&!o.rOut);
     if(!outs.length || wr.pin || wr.move){ if(!outs.length){ wr.outT=0; wr.outNag=0; } return; }
     const before=Math.floor(wr.outT); wr.outT+=dt;
     if(wr.outT>=wr.outNag){ wrBan('GET BACK IN\nTHE RING!','info',1.4); wr.outNag+=4; }
     if(Math.floor(wr.outT)>before) Snd.tone(523,0.08,{gain:0.05});
     if(wr.outT>=10){
       if(outs.length===1){ const w=wr.w.find(o=>o!==outs[0]); wrWinMatch(w, `COUNT OUT!\n${w.p.hero.name} WINS!`); }
-      else { wrBan('BOTH OF YOU,\nGET IN THERE!','info',1.4); wr.outT=0; wr.outNag=4; outs.forEach(o=>{ if(o.out&&o.st!=='roll'){ o.kb=0; o.y=0; wrStartRoll(o); } }); }
+      else { wrBan('BOTH OF YOU,\nGET IN THERE!','info',1.4); wr.outT=0; wr.outNag=4;
+        outs.forEach(o=>{ if(o.out&&o.st!=='roll'){ o.kb=0; o.y=0; const tz=clamp(o.z,WR_Z0,WR_Z1), [a,b]=wrBounds(tz); wrStartRoll(o, clamp(o.x,a+2,b-2), tz, false); } }); }
     }
+  }
+  // The referee wanders the ring away from the fight, faces it, and only hurries for pins.
+  function wrRefPick(r){
+    const [A,B]=wr.w, mx=(A.x+B.x)/2, mz=(A.z+B.z)/2;
+    let best=null, bs=-1;
+    for(let i=0;i<14;i++){
+      const z=lerp(WR_Z0,WR_Z1-8,Math.random()), [a,b]=wrBounds(z), x=lerp(a+4,b-4,Math.random());
+      const d=Math.min(...wr.w.map(o=>Math.hypot(o.x-x,(o.z-z)*1.6)));
+      const s=Math.min(d,70)+Math.min(Math.hypot(x-mx,z-mz),80)*0.3-Math.hypot(x-r.x,z-r.z)*0.15;
+      if(s>bs){ bs=s; best=[x,z]; }
+    }
+    r.tx=best[0]; r.tz=best[1]; r.wait=1.2+Math.random()*1.6;
   }
   function wrUpdateRef(dt){
     const r=wr.ref, [A,B]=wr.w; r.t+=dt;
-    let tx, tz, fast=false, fr='idle', look=null;
-    const outW=wr.w.find(o=>o.out);
+    const mid=(A.x+B.x)/2, outW=wr.w.find(o=>o.out);
+    let fr='idle', look=mid, fast=false, goal=null;
     if(wr.phase==='end'){
-      const w=wr.winner, s=r.x<w.x?-1:1; tx=w.x+s*22; tz=w.z-1; look=w.x;
-      if(w.out){ tz=WR_Z1-1; }
-      if(Math.hypot(tx-r.x,tz-r.z)<3) fr='raise';
+      const w=wr.winner, s=r.x<w.x?-1:1; goal=[w.x+s*13, w.out?WR_Z1-1:w.z-1]; look=w.x;
     } else if(wr.pin){
-      const on=wr.pin.on, head=on.x-on.face*44;
-      tx=head-on.face*16; tz=on.z-3; fast=true; look=head;
-      r.at=r.at||Math.hypot(tx-r.x,tz-r.z)<3;
-      if(r.at){ const t=wr.pin.t, k=t<0.35?0:Math.floor((t-0.35)/0.9)+1, next=0.35+0.9*k, last=next-0.9;
-        fr=(k>0&&t-last<0.15)?'count-3':(next-t<0.3?'count-2':'count-1'); }
+      const on=wr.pin.on, head=on.x-on.face*22; goal=[head-on.face*9, on.z-2]; fast=true; look=head;
     } else if(outW){
-      tx=outW.x; tz=WR_Z1-1; look=outW.x; if(Math.hypot(tx-r.x,tz-r.z)<4) fr='point';
-    } else {   // shadow the action from a step behind
-      const mid=(A.x+B.x)/2; let [a,b]=wrBounds(WR_Z0);
-      if(Math.abs(r.x-mid)>6) r.side=r.x<mid?-1:1;
-      tx=mid+r.side*50; if(tx<a||tx>b){ r.side*=-1; tx=mid+r.side*50; }
-      tz=Math.min(A.z,B.z)-12; look=mid;
+      goal=[outW.x, WR_Z1-1]; look=outW.x;
     }
-    tz=clamp(tz,WR_Z0,WR_Z1); { const [a,b]=wrBounds(tz); tx=clamp(tx,a,b); }
-    const ddx=tx-r.x, ddz=tz-r.z, d=Math.hypot(ddx,ddz), sp=(fast?150:50)*dt;
-    if(d>1.5){ const k=Math.min(1,sp/d); r.x+=ddx*k; r.z+=ddz*k; if(fr==='idle'){ fr='walk'; } if(Math.abs(ddx)>0.5) r.face=ddx>0?1:-1; }
-    else if(look!=null) r.face=look>=r.x?1:-1;
-    if(fr==='count-1'||fr==='count-2'||fr==='count-3'||fr==='point'||fr==='raise') if(look!=null) r.face=look>=r.x?1:-1;
+    if(goal){
+      goal[1]=clamp(goal[1],WR_Z0,WR_Z1); const [a,b]=wrBounds(goal[1]); goal[0]=clamp(goal[0],a,b);
+      r.tx=goal[0]; r.tz=goal[1]; r.wait=0.5;
+    } else {
+      // too close to the action (or his spot got crowded): move on; otherwise idle a moment, then roam
+      const near=wr.w.some(o=>!o.out&&Math.hypot(o.x-r.x,(o.z-r.z)*1.6)<24), spotNear=wr.w.some(o=>Math.hypot(o.x-r.tx,(o.z-r.tz)*1.6)<24);
+      const there=Math.hypot(r.tx-r.x,r.tz-r.z)<1;
+      if(there) r.wait-=dt;
+      if(near||spotNear||(there&&r.wait<=0)) wrRefPick(r);
+    }
+    const ddx=r.tx-r.x, ddz=r.tz-r.z, d=Math.hypot(ddx,ddz), sp=(fast?95:30)*dt;
+    if(d>0.6){ const k=Math.min(1,sp/d); r.x+=ddx*k; r.z+=ddz*k; fr='walk'; r.dz=Math.abs(ddz)>Math.abs(ddx)*1.5?Math.sign(ddz):0;
+      if(Math.abs(ddx)>3) r.face=ddx>0?1:-1; }   // turn only for a real sideways walk, so he never flickers
+    else {
+      r.dz=0; if(Math.abs(look-r.x)>6) r.face=look>=r.x?1:-1;
+      if(wr.phase==='end') fr='raise';
+      else if(wr.pin){ r.at=true; const t=wr.pin.t, k=t<0.35?0:Math.floor((t-0.35)/0.9)+1, next=0.35+0.9*k, last=next-0.9;
+        fr=(k>0&&t-last<0.15)?'count-3':(next-t<0.3?'count-2':'count-1'); }
+      else if(outW) fr='point';
+    }
     r.fr=fr;
   }
   function wrestleFinish(){
     const w=wr.winner.p; HERO=w.hero; showEnding(); $('endSub').textContent=`${w.i+1}P ${w.hero.name} WINS!`;
   }
   // ---------- drawing ----------
+  function wrWalkKey(art,o){   // up/down walking views, when that art exists
+    if(o.dz && !o.dx){ const k=o.dz<0?'walk-up':'walk-down'; if(art[k]) return k; }
+    return 'walk';
+  }
   function wrFrame(o){
     const t=o.t, K=(k,i=0)=>[k,i];
     switch(o.st){
-      case 'move': return K(o.fr||'idle', 0, true);
-      case 'walk': return K('walk', Math.floor(gameTime*7)%4);
+      case 'move': return K(o.fr||'idle');
+      case 'walk': return K(wrWalkKey(WR_IMG[o.who],o), Math.floor(gameTime*7)%4);
       case 'run': return K('run', Math.floor(gameTime*12)%4);
       case 'punch': return K('punch', t<0.06||t>0.2?0:1);
       case 'kick': return K('kick', t<0.14||t>0.36?0:1);
@@ -431,40 +494,43 @@
       case 'pinned': return K('pinned');
       case 'taunt': return K('taunt');
       case 'victory': return K('victory');
-      default: return o.block?K('block'):K('idle', Math.floor(gameTime*2.2)%2);
+      default: return (o.block||o.blockT>0)?K('block'):K('idle', Math.floor(gameTime*2.2)%2);
     }
   }
   function wrSprite(art, key, i, x, z, y, face, flash){
     const fs=art[key]||art.idle, f=fs[Math.min(i,fs.length-1)]||fs[0]; if(!imgReady(f.img)) return;
-    ctx.save(); ctx.translate(Math.round(x), Math.round(z-y)); if(face<0) ctx.scale(-1,1);
+    ctx.save(); ctx.translate(Math.round(x*2)/2, Math.round((z-y)*2)/2); if(face<0) ctx.scale(-1,1);
     ctx.drawImage(f.img, f.ox, f.oy, f.w, f.h);
     if(flash>0){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55; ctx.drawImage(f.img, f.ox, f.oy, f.w, f.h); }
     ctx.restore();
   }
-  function wrShadow(x,z,w){ ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(z), w, 3.5, 0, 0, Math.PI*2); ctx.fill(); }
+  function wrShadow(x,z,w){ ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, z, w, 2, 0, 0, Math.PI*2); ctx.fill(); }
   function wrDrawWrestler(o){
     const [k,i]=wrFrame(o), flat=['down','pinned','fall','held','thrown-air','thrown-land','roll','dive','elbowdrop','special-1'].includes(k);
-    if(o.st!=='perch'&&o.st!=='climb') wrShadow(o.x, o.z, flat?24:15);
+    if(o.st!=='perch'&&o.st!=='climb') wrShadow(o.x, o.z, flat?12:8);
     wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash);
   }
   function wrDrawRef(){
-    const r=wr.ref, i=r.fr==='walk'?Math.floor(gameTime*7)%4:r.fr==='count-1'?0:r.fr==='count-2'?1:r.fr==='count-3'?2:0;
-    const key=r.fr.startsWith('count')?'count':r.fr;
-    wrShadow(r.x, r.z, 13); wrSprite(WR_IMG.ref, key, i, r.x, r.z, 0, r.face, 0);
+    const r=wr.ref, art=WR_IMG.ref;
+    let key=r.fr, i=0;
+    if(key==='walk'){ i=Math.floor(gameTime*6)%4; if(r.dz){ const k=r.dz<0?'walk-up':'walk-down'; if(art[k]) key=k; } }
+    else if(key.startsWith('count')){ i=+key.slice(-1)-1; key='count'; }
+    wrShadow(r.x, r.z, 7); wrSprite(art, key, i, r.x, r.z, 0, r.face, 0);
   }
-  const wrLayer=o=>(o.out||o.st==='roll'||o.st==='climb'||o.st==='perch'||(o.st==='leap'&&o.t<0.2)||(o.st==='fall'&&o.fy0>8&&o.t<0.2))?1:0;
+  // 1 = drawn in front of the front ropes (outside at the front, up on a corner, rolling under the front rope)
+  const wrFront=o=>(o.out&&o.z>=200)||(o.st==='roll'&&Math.max(o.rz0,o.rz1)>=200)||o.st==='climb'||o.st==='perch'||(o.st==='leap'&&o.t<0.2)||(o.st==='fall'&&o.fy0>8&&o.t<0.2);
   function wrDrawRope(k){ const r=WR_IMG.ropes[k]; if(imgReady(r.img)) ctx.drawImage(r.img, r.x, WR_TOP+r.y, r.w, r.h); }
   function drawWrestle(){
     const sx=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0, sy=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0;
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,sx*RENDER_SCALE,sy*RENDER_SCALE);
     const ar=WR_IMG.arena;
     if(imgReady(ar)) ctx.drawImage(ar, 0, WR_TOP, 256, 192);
-    wrDrawRope('back');
-    // in the ring: wrestlers and referee by depth; then side and front ropes; then anyone outside / up top
-    const ins=[...wr.w.filter(o=>!wrLayer(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:drawRef}].sort((a,b)=>a.z-b.z);
+    // back and side ropes sit behind anyone standing in the ring; the front ropes cross in front of them
+    wrDrawRope('back'); wrDrawRope('left'); wrDrawRope('right');
+    const ins=[...wr.w.filter(o=>!wrFront(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:wrDrawRef}].sort((a,b)=>a.z-b.z);
     ins.forEach(e=>e.d());
-    wrDrawRope('left'); wrDrawRope('right'); wrDrawRope('front');
-    wr.w.filter(o=>wrLayer(o)).sort((a,b)=>a.z-b.z).forEach(drawWrestler);
+    wrDrawRope('front');
+    wr.w.filter(wrFront).sort((a,b)=>a.z-b.z).forEach(wrDrawWrestler);
     drawFX();
     if(wr.pin){ const n=wr.pin.n; if(n) text(String(n), 128, 92, {size:24, align:'center', color:'#fff3c4'}); }
     if(wr.outT>0 && wr.phase==='fight') text(String(Math.min(10,Math.floor(wr.outT)+1)), 128, 92, {size:24, align:'center', color:'#ffd23a'});

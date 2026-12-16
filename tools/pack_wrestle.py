@@ -7,14 +7,16 @@ Input (art/hq/wrestle/):
       Only EXACT #FF00FF is keyed (Brett's pink tank is close to magenta).
   arena/arena-bg.png (1152x864), arena-ropes-{back,left,right,front}.png (on #FF00FF, aligned with bg),
   arena/title-logo.png.
-The arena is drawn at 256x192 logical (1/4.5), so sprites use the same 1/4.5 scale and are stored at
-4x logical (the canvas renders at 4x). Each frame is cropped; ox/oy place the crop relative to the feet
+The arena is drawn at 256x192 logical (1/4.5). Wrestlers are drawn at half that (1/9: a 400px wrestler is
+44 logical px tall, so the ring has room) and stored at 4x logical (the canvas renders at 4x). Each frame is cropped; ox/oy place the crop relative to the feet
 point (x=320, y=424) in logical px, so frames line up without per-frame anchors."""
 import io, base64, json, pathlib
 import numpy as np
 from PIL import Image
 root = pathlib.Path(__file__).resolve().parent.parent; W = root / "art" / "hq" / "wrestle"
-S = 4 / 4.5   # source px -> stored px (4x logical)
+S = 4 / 4.5   # arena/rope px -> stored px (4x logical)
+SPR = 9       # sprite art px per logical px
+S_SPR = 4 / SPR
 import os; Q = int(os.environ.get("Q", "90"))   # lossy webp, full-quality alpha: 2.3 MB vs 6.3 MB lossless
 
 def b64(im, q=None):
@@ -41,9 +43,9 @@ def sprite(path, fx=320, fy=424):
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     # snap the crop to a 9px grid so 9 source px -> 8 stored px stays aligned frame to frame
     x0 -= (x0 - fx) % 9; y0 -= (y0 - fy) % 9
-    im = shrink(a[y0:y1, x0:x1], m[y0:y1, x0:x1], S)
+    im = shrink(a[y0:y1, x0:x1], m[y0:y1, x0:x1], S_SPR)
     return {"src": b64(im, Q), "w": im.width / 4, "h": im.height / 4,
-            "ox": round((x0 - fx) / 4.5, 3), "oy": round((y0 - fy) / 4.5, 3)}
+            "ox": round((x0 - fx) / SPR, 3), "oy": round((y0 - fy) / SPR, 3)}
 
 def char(who):
     out = {}
