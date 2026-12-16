@@ -3616,8 +3616,8 @@
     basinTimer-=dt;
     const activeBasins=basins.filter(b=>b.state==='active').length;
     if(basinTimer<=0 && activeBasins<lvl.basinMax){
-      // late in the round a few drains (3 at most) turn up on the center line instead of a curb
-      const side=(rainProgress>=0.6 && midDrains<3 && Math.random()<0.45)?'mid':Math.random()<0.5?'top':'bottom';
+      // from 30% of the storm on, center-line drains turn up (first drain after that is always one; 3 at most)
+      const side=(rainProgress>=0.3 && midDrains<3 && (midDrains===0 || Math.random()<0.4))?'mid':Math.random()<0.5?'top':'bottom';
       if(side==='mid') midDrains++;
       const w=16,h=16;
       const y=side==='top'?ROAD_TOP:side==='bottom'?ROAD_BOTTOM-h:Math.round((ROAD_TOP+ROAD_BOTTOM)/2-h/2); // gutter, flush against the curb (or on the center line)
@@ -4846,8 +4846,8 @@
     // drains appear uphill (top of the screen) on either curb
     basinTimer-=dt;
     if(basinTimer<=0 && basins.filter(b=>b.state==='active').length<lvl.basinMax){
-      // late in the round a few drains (3 at most) sit on the center line, between the two lanes of traffic
-      const side=(rainProgress>=0.6 && midDrains<3 && Math.random()<0.45)?'mid':Math.random()<0.5?'left':'right', w=16, h=16;
+      // from 30% of the storm on, center-line drains sit between the lanes (first one guaranteed; 3 at most)
+      const side=(rainProgress>=0.3 && midDrains<3 && (midDrains===0 || Math.random()<0.4))?'mid':Math.random()<0.5?'left':'right', w=16, h=16;
       if(side==='mid') midDrains++;
       basins.push({x:side==='left'?VR_L:side==='right'?VR_R-w:Math.round(VR_MID-w/2), y:-h, w, h, side, state:'active'});
       basinTimer=lvl.basinSpawnInterval*(0.85+Math.random()*0.3);
