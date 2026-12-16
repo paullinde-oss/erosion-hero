@@ -249,7 +249,7 @@
   .end-art{ position:absolute; inset:0; }
   .end-art img{ width:100%; height:100%; object-fit:cover; image-rendering:pixelated; animation:endIn 1.2s ease-out both; }
   @keyframes endIn{ from{ opacity:0; transform:scale(1.08); } }
-  .end-title{ position:absolute; top:calc(var(--u)*9); left:0; right:0; text-align:center; font-size:calc(var(--u)*12.5); line-height:1.25; word-spacing:-0.35em; color:var(--hazard);
+  .end-title{ position:absolute; top:calc(var(--u)*14); left:0; right:0; text-align:center; font-size:calc(var(--u)*12.5); line-height:1.25; word-spacing:-0.35em; color:var(--hazard);
     text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink), calc(var(--u)*2) calc(var(--u)*2) 0 #8a2a08, calc(var(--u)*3) calc(var(--u)*3) 0 var(--ink);
     animation:logoIn .8s .5s cubic-bezier(.2,1.6,.4,1) both; }
   .end-sub{ position:absolute; top:calc(var(--u)*45); left:0; right:0; text-align:center; font-size:calc(var(--u)*7); color:#fff3c4; text-shadow:calc(var(--u)*1) calc(var(--u)*1) 0 var(--ink); animation:endIn .6s 1.1s both; }
@@ -3257,7 +3257,7 @@
   function showEnding(){
     const art=HERO.ending||crewById('daryl').ending;
     $('endArt').innerHTML=art?`<img src="${art}" alt="" onload="if(this.naturalWidth>400)this.style.imageRendering='auto'">`:'';   // full-size art scales smoothly; 200px previews stay pixelated
-    $('endSub').textContent=`${HERO.name} & THE INSPECTOR`;
+    $('endSub').textContent='';   // no names: the picture shows who it is (Stakes Only fills in the winner)
     state='ENDING'; endT=0; show('endScreen');
     Snd.play('win');
   }
