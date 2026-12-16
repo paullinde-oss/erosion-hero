@@ -536,17 +536,25 @@
     if(o.st!=='perch'&&o.st!=='climb') wrShadow(o.x, o.z, flat?12:8);
     wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash, k==='walk-up'?0:wrBloodAmt(o), o.who==='brett'?1:0);   // no face to bleed on from behind
   }
-  // The pair sprite has Hogan on the left; mirror it when Brett is on the left. Frames 1-2 alternate (straining).
+  // Combined sprites for two wrestlers tangled together; frames 1-2 alternate every 175 ms.
+  //  lockup: Hogan is on the left in the art, so mirror it when Brett is on the left.
+  //  pin: art named for the pinner, pinned wrestler's head on the left (as in his solo 'pinned' frame).
   function wrPair(){
-    const fs=WR_IMG.grapple&&WR_IMG.grapple.lockup; if(!fs||!fs.length) return null;
-    const [A,B]=wr.w; if(wrFrame(A)[0]!=='lockup'||wrFrame(B)[0]!=='lockup') return null;
-    const hog=wr.w.find(o=>o.who==='hogan'), bre=wr.w.find(o=>o.who==='brett'); if(!hog||!bre) return null;
-    return {x:(A.x+B.x)/2, z:Math.max(A.z,B.z), face:hog.x<=bre.x?1:-1, fs, flash:Math.max(A.flash,B.flash)};
+    const G=WR_IMG.grapple||{}, [A,B]=wr.w;
+    if(wr.pin && wr.pin.by.st==='pin' && wr.pin.on.st==='pinned'){
+      const {by,on}=wr.pin, key='pin-'+by.who;
+      if(G[key]&&G[key].length) return {key, x:on.x, z:on.z+0.5, face:on.face, w:24, flash:Math.max(A.flash,B.flash)};
+    }
+    if(G['grapple-lockup']&&G['grapple-lockup'].length && wrFrame(A)[0]==='lockup' && wrFrame(B)[0]==='lockup'){
+      const hog=wr.w.find(o=>o.who==='hogan'), bre=wr.w.find(o=>o.who==='brett');
+      if(hog&&bre) return {key:'grapple-lockup', x:(A.x+B.x)/2, z:Math.max(A.z,B.z), face:hog.x<=bre.x?1:-1, w:20, flash:Math.max(A.flash,B.flash)};
+    }
+    return null;
   }
   function wrDrawPair(pr){
-    wrShadow(pr.x, pr.z, 20);
-    const i=Math.floor(gameTime/0.175)%pr.fs.length;
-    wrSprite(WR_IMG.grapple, 'lockup', i, pr.x, pr.z, 0, pr.face, pr.flash);
+    wrShadow(pr.x, pr.z, pr.w);
+    const fs=WR_IMG.grapple[pr.key], i=Math.floor(gameTime/0.175)%fs.length;
+    wrSprite(WR_IMG.grapple, pr.key, i, pr.x, pr.z, 0, pr.face, pr.flash);
   }
   function wrDrawRef(){
     const r=wr.ref, art=WR_IMG.ref;
