@@ -269,13 +269,17 @@
   .diff-btn{ display:flex; flex-direction:column; align-items:center; gap:calc(var(--u)*3); min-width:calc(var(--u)*150); }
   .diff-btn b{ font-weight:normal; font-size:calc(var(--u)*9); }
   .diff-btn span{ font-size:calc(var(--u)*5); opacity:.85; }
-  .ctrl-panel{ gap:calc(var(--u)*4); padding:calc(var(--u)*6) calc(var(--u)*7); }
-  .ctrl-panel h2{ font-size:calc(var(--u)*11); }
+  #ctrlScreen{ padding:0; }
+  .ctrl-panel{ gap:0; padding:calc(var(--u)*7) calc(var(--u)*9); max-width:none; width:100%; height:100%; box-sizing:border-box; justify-content:space-evenly; box-shadow:none; }
+  .ctrl-panel h2{ font-size:calc(var(--u)*13); margin:0; }
   .kc svg{ width:60%; height:60%; }
   .ctrl-body{ display:flex; align-items:center; justify-content:center; gap:calc(var(--u)*8); }
   .ctrl-demo{ position:static; flex:0 0 auto; width:calc(var(--u)*104); height:calc(var(--u)*65); image-rendering:pixelated; border:calc(var(--u)*1) solid var(--panel-line); background:#3f6530; }
-  .ctrl-tips div{ font-size:calc(var(--u)*5.5); gap:calc(var(--u)*4); }
-  .ctrl-go{ font-size:calc(var(--u)*8); color:#fff3c4; }
+  .ctrl-tips{ gap:calc(var(--u)*5); width:100%; }
+  .ctrl-tips div{ display:grid; grid-template-columns:calc(var(--u)*34) 1fr; align-items:center; font-size:calc(var(--u)*6.5); line-height:1.45; gap:calc(var(--u)*5); }
+  .ctrl-tips .keycap{ text-align:center; font-size:calc(var(--u)*6); }
+  .ctrl-panel{ background:#1c1712; }
+  .ctrl-go{ font-size:calc(var(--u)*9); color:#fff3c4; }
   /* keyboard keycaps (pixel style) */
   .kb{ display:flex; flex-direction:column; align-items:center; gap:calc(var(--u)*1.5); }
   .kb-row{ display:flex; gap:calc(var(--u)*1.5); }
@@ -589,7 +593,7 @@
           <div class="howto">
             <div><span class="keycap">MOVE</span><span id="howMove">Joystick / arrows</span></div>
             <div><span class="keycap" id="howHoldKey">HOLD</span><span id="howHold">Action button on <b>bare soil</b> to lay a blanket</span></div>
-            <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
+            <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline</span></div>
             <div><span class="keycap">GOAL</span><span>Cover <b>ALL the bare soil</b> before the storm hits</span></div>
           </div>
         </div>
@@ -817,7 +821,7 @@
         <div><span class="keycap">GOAL</span><span>Cover <b>ALL the bare soil</b> before the storm hits</span></div>
         <div><span class="keycap urgent">!</span><span><b>Flashing</b> soil is about to <b>erode</b>. Cover it first!</span></div>
         <div class="tip"><span class="keycap tip">TIP</span><span>Grab a <b>16' ROLL</b> if you see one: your next blanket covers <b>two patches</b></span></div>
-        <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
+        <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline</span></div>
         <div><span class="keycap">STEER</span><span>Trace the <b>turbidity curtain</b> plan with the boat. Closer = more points</span></div>
         <div><span class="keycap">WIN</span><span>Secure all 7 sites</span></div>
       </div>
@@ -2592,14 +2596,14 @@
     let pad, move, act, coopKbNote='';
     const tri=r=>`<svg viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="M4 1L7 6H1Z" fill="#1b1712" transform="rotate(${r} 4 4)"/></svg>`;
     if(conf){
-      pad=`<div class="kb-wrap">${PAD_SVG}<span class="kb-cap">D-PAD: MOVE</span><span class="kb-cap">A: LAY / PROTECT</span></div>`;
+      pad=`<div class="kb-wrap">${PAD_SVG}<span class="kb-cap">D-PAD: MOVE</span><span class="kb-cap">A: LAY BLANKET</span></div>`;
       move='D-pad'; act='A';
     } else if(touch){
       pad=`<div class="kb-wrap"><div class="kb"><div class="kb-row"><span class="kc" data-k="up">${tri(0)}</span></div><div class="kb-row"><span class="kc" data-k="left">${tri(270)}</span><span class="kc" data-k="down">${tri(180)}</span><span class="kc" data-k="right">${tri(90)}</span></div></div><span class="kc wide" data-k="act">LAY</span><div class="kb-cap">USE THE ON-SCREEN BUTTONS</div></div>`;
       move='the on-screen arrows'; act='LAY';
     } else {
       const cluster=(u,l,d,r)=>`<div class="kb"><div class="kb-row"><span class="kc" data-k="up">${u}</span></div><div class="kb-row"><span class="kc" data-k="left">${l}</span><span class="kc" data-k="down">${d}</span><span class="kc" data-k="right">${r}</span></div></div>`;
-      pad=`<div class="kb-wrap"><div class="kb-pair">${cluster('W','A','S','D')}<span class="kb-or">OR</span>${cluster(tri(0),tri(270),tri(180),tri(90))}</div><span class="kb-cap">MOVE</span><span class="kc wide" data-k="act">SPACE</span><span class="kb-cap">LAY / PROTECT</span></div>`;
+      pad=`<div class="kb-wrap"><div class="kb-pair">${cluster('W','A','S','D')}<span class="kb-or">OR</span>${cluster(tri(0),tri(270),tri(180),tri(90))}</div><span class="kb-cap">MOVE</span><span class="kc wide" data-k="act">SPACE</span><span class="kb-cap">LAY BLANKET</span></div>`;
       move='W A S D or the arrow keys'; act='SPACE';
       if(coop){   // one column per player, showing that player's own keys (or controller)
         const col=(p,lit)=>{
@@ -2613,7 +2617,7 @@
         const kbOnly=P.every(p=>!(p.src||'').startsWith('pad'));
         pad=kbOnly ? `<div class="kb-pair">${col(P[0],true)}${col(P[1],false)}</div>`
           // any controller in use: one controller picture, like the booth
-          : `<div class="kb-wrap">${PAD_SVG}<span class="kb-cap">D-PAD: MOVE</span><span class="kb-cap">A: LAY / PROTECT</span>${names}</div>`;
+          : `<div class="kb-wrap">${PAD_SVG}<span class="kb-cap">D-PAD: MOVE</span><span class="kb-cap">A: LAY BLANKET</span>${names}</div>`;
         P.filter(p=>!(p.src||'').startsWith('pad')).forEach(p=>{ if(!kbOnly) coopKbNote+=`${p.i+1}P uses <b>${srcLabel(p.src)}</b>. `; });
         act='YOUR LAY KEY';
       }
@@ -2623,10 +2627,10 @@
     const yard=(LEVELS[levelIdx]||{}).type==='yard';
     $('ctrlTips').innerHTML=`
       ${yard?`<div><span class="keycap">GOAL</span><span>Cover <b>ALL the bare soil</b> before the storm hits</span></div>
-      <div><span class="keycap urgent">!</span><span><b>Flashing</b> soil is about to <b>erode</b>. Cover it first!</span></div>`:''}
-      <div><span class="keycap">HOLD ${coop&&!conf?(padTeam?'A':'LAY'):act}</span><span>${coop&&!conf&&!padTeam?'your lay key ':''}on <b>bare soil</b> to lay a blanket, or on an <b>open drain</b> to protect it</span></div>
-      <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline, water &amp; traffic</span></div>
-      ${yard?`<div class="tip"><span class="keycap tip">TIP</span><span>Grab a <b>16' ROLL</b> if you see one: your next blanket covers <b>two patches</b></span></div>`:''}`+
+      ${coop?'':`<div><span class="keycap urgent">!</span><span><b>Flashing</b> soil is about to <b>erode</b>. Cover it first!</span></div>`}`:''}
+      <div><span class="keycap">LAY</span><span>Hold <b>${coop&&!conf?(padTeam?'A':'your lay key'):act}</b> on <b>bare soil</b> to lay a blanket</span></div>
+      <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline</span></div>
+      ${yard?`<div class="tip"><span class="keycap tip">TIP</span><span>Grab a <b>16' ROLL</b>: your next blanket covers <b>two patches</b></span></div>`:''}`+
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
     $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'TAP TO START':'PRESS SPACE TO START';
     demoCtx=crispCtx($('ctrlDemo'));
@@ -5578,7 +5582,7 @@
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaControls(){ openControls(); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
   };
