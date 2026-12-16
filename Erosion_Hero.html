@@ -2204,7 +2204,10 @@ SPRITE_SRC.stakes = {"stake": {"src": "data:image/png;base64,iVBORw0KGgoAAAANSUh
       ctx.fillStyle='#a7a398'; ctx.fillRect(wx, NB_LAWN_Y-1, 4, lawnH+1);
       ctx.fillStyle='rgba(0,0,0,.18)'; ctx.fillRect(hx+1, NB_LAWN_Y, l.hw-2, 1);
       drawScaled(H, hx, NB_LAWN_Y+1, NB_TOP_SCALE);
-      if(l.fence) for(let fx=gx+1; fx<gx+l.gap-2; fx+=NB.picket.w) drawScaled(NB.picket, fx, NB_WALK_Y, 1);
+      if(l.fence){   // whole fence sections that fit inside the gap, centered: never onto the next lot's lawn, walk or steps
+        const pw=NB.picket.w, n=Math.floor((l.gap-2)/pw), fx0=gx+Math.round((l.gap-n*pw)/2);
+        for(let k=0;k<n;k++) drawScaled(NB.picket, fx0+k*pw, NB_WALK_Y, 1);
+      }
       if(l.mailbox) drawScaled(NB.mailboxes[l.mbV], wx+6, NB_WALK_Y+1, 1);
     }
   }
@@ -2218,8 +2221,9 @@ SPRITE_SRC.stakes = {"stake": {"src": "data:image/png;base64,iVBORw0KGgoAAAANSUh
       if(l.tree) drawScaled(NB.tree, gx+(l.gap-NB.tree.w)/2, VIEW_H-4, 1);
       const bh=Math.round(l.house.h*NB_BACK_SCALE);   // short houses stand on the ground line, tall ones run off the bottom
       ctx.drawImage(l.house.img, hx, Math.max(NB_BACK_Y, VIEW_H+3-bh), l.hw, bh);
-      if(l.flowers) drawScaled(NB.flowerBush, gx+2, VIEW_H, 1);
-      else drawScaled(NB.bushes[l.bushV], hx-6, VIEW_H, 1);
+      // one shrub per side yard, inside the gap (it used to poke into the neighbour's yard and pile onto its flowers)
+      const sh=l.flowers?NB.flowerBush:NB.bushes[l.bushV];
+      drawScaled(sh, gx+Math.max(1, Math.min(4, l.gap-sh.w-1)), VIEW_H, 1);
     }
   }
   function makeCones(){
