@@ -5,7 +5,8 @@ idempotent: an image is rewritten only when something changes). Run by build.py 
    Those edge pixels are repainted as a darker shade of the clean colour just inside them.
 2. Holes: small enclosed transparent pockets whose rim is NOT a dark outline were background-coloured clothing
    (pink, magenta) keyed out by mistake; they are filled from their neighbours. Real gaps (between legs, bike
-   spokes) are ringed by dark outline pixels and are left alone.
+   spokes) are ringed by dark outline pixels and are left alone. Characters only (HOLE_FILES): scenery
+   such as picket fences and porch railings has real light-rimmed gaps.
 
 python3 tools/clean_fringe.py [--dry] [files...]"""
 import re, io, base64, sys
@@ -15,13 +16,15 @@ from PIL import Image
 from scipy import ndimage as nd
 root = Path(__file__).resolve().parent.parent
 FILES = ['src/hero_sprites.js', 'src/sprites_v2.js']
+# hole filling is for characters only: scenery has real see-through gaps (fence pickets, porch rails, windows)
+HOLE_FILES = {'src/hero_sprites.js'}
 PAT = re.compile(r'data:image/png;base64,([A-Za-z0-9+/=]+)')
 
-def clean(a):
+def clean(a, holes=True):
     orig = a; a = a.copy(); r, g, b, A = [a[..., i].astype(int) for i in range(4)]
     op = A > 0; changed = 0
     # 2. holes first (so their new rim pixels don't count as edge)
-    lab, n = nd.label(~op)
+    lab, n = nd.label(~op if holes else np.zeros_like(op))
     border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     lum = 0.3 * r + 0.59 * g + 0.11 * b
     for i, sl in enumerate(nd.find_objects(lab)):
@@ -70,7 +73,7 @@ def run(files, dry=False):
             if im.mode != 'RGBA': return m.group(0)
             a = np.asarray(im)
             if (a[..., 3] == 255).all(): return m.group(0)
-            out, n = clean(a)
+            out, n = clean(a, holes=f in HOLE_FILES)
             if not n: return m.group(0)
             hits[0] += 1
             bb = io.BytesIO(); Image.fromarray(out.astype(np.uint8), 'RGBA').save(bb, 'PNG', optimize=True)
