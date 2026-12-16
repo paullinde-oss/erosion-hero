@@ -94,6 +94,15 @@ def jpg(im, q=86):
 data = {w: char(w) for w in ("hogan", "brett", "ref")}
 A = W / "arena"
 data["arena"] = jpg(Image.open(A / "arena-bg.png").resize((1024, 768), Image.LANCZOS))
+# Combined grapple pairs (both wrestlers in one 640x448 image, Hogan on the left, pair centred on x=320,
+# feet on y=424): art/hq/wrestle/grapple/grapple-<move>-<n>.png -> data["grapple"][<move>]
+G = W / "grapple"
+if G.exists():
+    data["grapple"] = {}
+    for f in sorted(G.glob("grapple-*.png")):
+        key, _, n = f.stem[len("grapple-"):].rpartition("-")
+        data["grapple"].setdefault(key, []).append((int(n), sprite(f, key="pair")))
+    data["grapple"] = {k: [s for _, s in sorted(v, key=lambda t: t[0])] for k, v in data["grapple"].items()}
 data["ropes"] = {}
 for k in ("back", "left", "right", "front"):
     a, m = keyed(A / f"arena-ropes-{k}.png"); ys, xs = np.where(m)

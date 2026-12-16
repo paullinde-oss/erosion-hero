@@ -15,6 +15,7 @@
   function wrArt(){   // images are made the first time a match starts, not at page load
     if(WR_IMG.ready) return WR_IMG;
     for(const who of ['hogan','brett','ref']){ WR_IMG[who]={}; for(const k in WR[who]) WR_IMG[who][k]=WR[who][k].map(f=>({...f, src:undefined, img:mkImg(f.src)})); }
+    WR_IMG.grapple={}; for(const k in (WR.grapple||{})) WR_IMG.grapple[k]=WR.grapple[k].map(f=>({...f, src:undefined, img:mkImg(f.src)}));
     WR_IMG.arena=mkImg(WR.arena);
     WR_IMG.ropes={}; for(const k in WR.ropes){ const r=WR.ropes[k]; WR_IMG.ropes[k]={img:mkImg(r.src), x:r.x, y:r.y, w:r.w, h:r.h}; }
     WR_IMG.logo={img:mkImg(WR.logo.src), w:WR.logo.w, h:WR.logo.h};
@@ -535,6 +536,18 @@
     if(o.st!=='perch'&&o.st!=='climb') wrShadow(o.x, o.z, flat?12:8);
     wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash, k==='walk-up'?0:wrBloodAmt(o), o.who==='brett'?1:0);   // no face to bleed on from behind
   }
+  // The pair sprite has Hogan on the left; mirror it when Brett is on the left. Frames 1-2 alternate (straining).
+  function wrPair(){
+    const fs=WR_IMG.grapple&&WR_IMG.grapple.lockup; if(!fs||!fs.length) return null;
+    const [A,B]=wr.w; if(wrFrame(A)[0]!=='lockup'||wrFrame(B)[0]!=='lockup') return null;
+    const hog=wr.w.find(o=>o.who==='hogan'), bre=wr.w.find(o=>o.who==='brett'); if(!hog||!bre) return null;
+    return {x:(A.x+B.x)/2, z:Math.max(A.z,B.z), face:hog.x<=bre.x?1:-1, fs, flash:Math.max(A.flash,B.flash)};
+  }
+  function wrDrawPair(pr){
+    wrShadow(pr.x, pr.z, 20);
+    const i=Math.floor(gameTime/0.175)%pr.fs.length;
+    wrSprite(WR_IMG.grapple, 'lockup', i, pr.x, pr.z, 0, pr.face, pr.flash);
+  }
   function wrDrawRef(){
     const r=wr.ref, art=WR_IMG.ref;
     let key=r.fr, i=0;
@@ -553,10 +566,14 @@
     for(const d of wr.drops){ ctx.fillStyle=d.c; ctx.beginPath(); ctx.ellipse(d.x, d.z, d.r*1.4, d.r*0.6, 0, 0, Math.PI*2); ctx.fill(); }   // blood on the mat
     // back and side ropes sit behind anyone standing in the ring; the front ropes cross in front of them
     wrDrawRope('back'); wrDrawRope('left'); wrDrawRope('right');
-    const ins=[...wr.w.filter(o=>!wrFront(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:wrDrawRef}].sort((a,b)=>a.z-b.z);
-    ins.forEach(e=>e.d());
+    // locked up: one combined sprite of the pair replaces both wrestlers
+    const pair=wrPair(), solo=pair?[]:wr.w, pairFront=pair&&wr.w.some(wrFront);
+    const ins=[...solo.filter(o=>!wrFront(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:wrDrawRef}];
+    if(pair&&!pairFront) ins.push({z:pair.z, d:()=>wrDrawPair(pair)});
+    ins.sort((a,b)=>a.z-b.z).forEach(e=>e.d());
     wrDrawRope('front');
-    wr.w.filter(wrFront).sort((a,b)=>a.z-b.z).forEach(wrDrawWrestler);
+    if(pairFront) wrDrawPair(pair);
+    solo.filter(wrFront).sort((a,b)=>a.z-b.z).forEach(wrDrawWrestler);
     drawFX();
     if(wr.pin){ const n=wr.pin.n; if(n) text(String(n), 128, 92, {size:24, align:'center', color:'#fff3c4'}); }
     if(wr.outT>0 && wr.phase==='fight') text(String(Math.min(10,Math.floor(wr.outT)+1)), 128, 92, {size:24, align:'center', color:'#ffd23a'});
