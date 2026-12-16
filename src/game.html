@@ -2546,6 +2546,7 @@
         if(!st.car && art.long){   // white speed streaks trailing behind, like the art
           ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fillRect(x0-7,-1.5,5,0.75); ctx.fillRect(x0-10,0,6,0.75); ctx.fillRect(x0-6,1.5,4,0.75);
         }
+        if(art===STAKE_ART.chief && !st.car){ ctx.shadowColor='rgba(255,226,90,.95)'; ctx.shadowBlur=14; }   // the laser glows
         ctx.drawImage(art.img, x0, -art.h/2, art.w, art.h);
       } else drawPixelSprite(STAKE, STAKE_PAL, -6, -1, 1);
       ctx.restore();
