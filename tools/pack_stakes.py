@@ -10,7 +10,7 @@ out = {}
 for f in sorted(P.glob("*.webp")) + sorted(P.glob("*.png")) + sorted(P.glob("*.jpg")):
     im = pieces(key(f))[0]; im = im.crop(im.getbbox())
     long = im.width > 2 * im.height   # long things (stake, microphone) fly point-first; round ones tumble
-    w = LEN if f.stem == "stake" else 15 if long else round(12 * im.width / max(im.width, im.height), 1)   # others: ~12 px across
+    w = LEN if f.stem == "stake" else 15 if long else round(8 * im.width / max(im.width, im.height), 1)   # round ones: ~8 px across
     h = round(w * im.height / im.width, 1)
     out[f.stem] = {"src": b64(shrink(im, w, h)), "w": w, "h": h, "long": long}
 block = "// STAKES (tools/pack_stakes.py)\nSPRITE_SRC.stakes = " + json.dumps(out) + ";\n// /STAKES"
