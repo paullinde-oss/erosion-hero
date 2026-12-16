@@ -1,0 +1,18 @@
+"""Stakes Only projectiles (art/hq/stakes, on magenta), saved at 4x. Each sheet: plain / with motion streaks / spinning;
+only the plain (leftmost) one is used, pointing right. stake.webp is everyone's default; add <heroId>.webp for a
+hero's own projectile and re-run. Written between the STAKES markers at the end of src/sprites_v2.js."""
+import re, json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent)); from keyutil import key, pieces, shrink, b64
+root = Path(__file__).resolve().parent.parent; P = root / "art/hq/stakes"
+LEN = 22   # logical length of the default stake (the old pixel stake was 12)
+out = {}
+for f in sorted(P.glob("*.webp")) + sorted(P.glob("*.png")) + sorted(P.glob("*.jpg")):
+    im = pieces(key(f))[0]; im = im.crop(im.getbbox())
+    w = LEN if f.stem == "stake" else round(12 * im.width / max(im.width, im.height), 1)   # others: ~12 px across
+    h = round(w * im.height / im.width, 1)
+    out[f.stem] = {"src": b64(shrink(im, w, h)), "w": w, "h": h}
+block = "// STAKES (tools/pack_stakes.py)\nSPRITE_SRC.stakes = " + json.dumps(out) + ";\n// /STAKES"
+sp = root / "src/sprites_v2.js"; js = sp.read_text()
+js = re.sub(r"\n// STAKES .*?// /STAKES", "", js, flags=re.S).rstrip("\n") + "\n" + block + "\n"
+sp.write_text(js); print({k: (v["w"], v["h"]) for k, v in out.items()})

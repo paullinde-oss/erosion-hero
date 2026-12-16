@@ -958,6 +958,9 @@
   ['inspDown','inspUp','inspSide'].forEach(k=>{ WALK[k]=SPRITE_SRC[k].map(mkImg); });
   const sized=d=>({img:mkImg(d.src), w:d.w, h:d.h});
   const CARS=SPRITE_SRC.cars.map(sized);
+  // Stakes Only projectiles: hand-drawn stake for everyone; a hero with their own art (SPRITE_SRC.stakes[id]) throws that
+  const STAKE_ART={}; for(const k in (SPRITE_SRC.stakes||{})) STAKE_ART[k]=sized(SPRITE_SRC.stakes[k]);
+  const stakeArt=id=>STAKE_ART[id]||STAKE_ART.stake;
   // traffic picks from a shuffled bag per road: every vehicle shows up before any repeats, and the same one
   // never comes twice in a row (not even across a reshuffle)
   const carBags=new Map();
@@ -2535,7 +2538,15 @@
       if(st.dx<0) ctx.scale(-1,1);
       else if(st.dy<0) ctx.rotate(-Math.PI/2);
       else if(st.dy>0) ctx.rotate(Math.PI/2);
-      drawPixelSprite(STAKE, STAKE_PAL, -6, -1, 1);
+      const art=stakeArt(P[st.owner]&&P[st.owner].hero.id);
+      if(art && imgReady(art.img)){
+        if(art!==STAKE_ART.stake && !st.car) ctx.rotate((st.spin=(st.spin||0)+0.25));   // a hero's own object tumbles in flight
+        const x0=art===STAKE_ART.stake?-art.w+6:-art.w/2;   // the stake's tip stays where the old one was
+        if(!st.car && art===STAKE_ART.stake){   // white speed streaks trailing behind, like the art
+          ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fillRect(x0-7,-1.5,5,0.75); ctx.fillRect(x0-10,0,6,0.75); ctx.fillRect(x0-6,1.5,4,0.75);
+        }
+        ctx.drawImage(art.img, x0, -art.h/2, art.w, art.h);
+      } else drawPixelSprite(STAKE, STAKE_PAL, -6, -1, 1);
       ctx.restore();
     }
   }
@@ -5549,7 +5560,7 @@
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
   };
