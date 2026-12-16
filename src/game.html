@@ -1223,7 +1223,7 @@
       carSpeed:47, carScale:1.15,
       obstacleIntervalMin:2.3, obstacleIntervalMax:3.6,
       bmpTruckAt:[0.45],
-      bikeFirst:7, bikeEvery:11, bikeSpeed:52,   // the Inspector crosses the hill on his bike
+      bikeFirst:4, bikeEvery:6.5, bikeSpeed:56,   // the Inspector crosses the hill on his bike: often, no warning (last chance before the boat sites)
       playerStart:{x:150,y:150}
     },
     {
@@ -5036,7 +5036,7 @@
     }
     // the Inspector on his bike cuts across the hill, left-to-right or right-to-left, through the side yards:
     // out of a gap between two houses, angling across the street, and into a gap between houses on the far
-    // side, so he never rides through a house. A flashing ! at that edge gives about a second's warning.
+    // side, so he never rides through a house. No warning: he just appears out of the yard.
     upBikeTimer-=dt;
     if(upBikeTimer<=0 && !upBikes.length){
       const w=BIKE.w, h=BIKE.h, ok=y=>y>=24 && y<=VIEW_H-60-h;
@@ -5047,7 +5047,7 @@
       if(pick.length){                                  // no usable side yards on screen yet: try again next frame
         const q=pick[(Math.random()*pick.length)|0];
         const fromLeft=Math.random()<0.5, sp=(lvl.bikeSpeed||52)*(0.9+Math.random()*0.2);
-        upBikes.push({x:fromLeft?-w-sp*1.1:VIEW_W+sp*1.1, yL:q.yL, yR:q.yR, y:fromLeft?q.yL:q.yR, w, h, vx:fromLeft?sp:-sp, rang:false});
+        upBikes.push({x:fromLeft?-w-2:VIEW_W+2, yL:q.yL, yR:q.yR, y:fromLeft?q.yL:q.yR, w, h, vx:fromLeft?sp:-sp, rang:false});
         upBikeTimer=(lvl.bikeEvery||11)*(0.85+Math.random()*0.4);
       }
     }
@@ -5128,12 +5128,6 @@
       const wx=Math.round(o.x+o.w/2-5), wy=o.dir==='down'?2:VIEW_H-14;
       ctx.fillStyle='#0d0b08'; ctx.fillRect(wx-1,wy-1,12,12);
       ctx.fillStyle=o.kind==='truck'?'#ef6420':'#e8b923'; ctx.fillRect(wx,wy,10,10);
-      drawPixelSprite(BANG,{r:'#0d0b08'},wx+2,wy+2,1);
-    }
-    for(const o of upBikes){   // the Inspector's bike, still off-screen: flashing ! on the edge he'll come from
-      if((o.vx>0?o.x+o.w>0:o.x<VIEW_W) || Math.floor(gameTime*10)%2) continue;
-      const wx=o.vx>0?2:VIEW_W-12, wy=Math.round(o.y+o.h/2-5);
-      ctx.fillStyle='#0d0b08'; ctx.fillRect(wx-1,wy-1,12,12); ctx.fillStyle='#ff3a1a'; ctx.fillRect(wx,wy,10,10);
       drawPixelSprite(BANG,{r:'#0d0b08'},wx+2,wy+2,1);
     }
     // vehicles and the hero, back to front
