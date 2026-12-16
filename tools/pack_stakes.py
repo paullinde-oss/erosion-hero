@@ -9,9 +9,10 @@ LEN = 22   # logical length of the default stake (the old pixel stake was 12)
 out = {}
 for f in sorted(P.glob("*.webp")) + sorted(P.glob("*.png")) + sorted(P.glob("*.jpg")):
     im = pieces(key(f))[0]; im = im.crop(im.getbbox())
-    w = LEN if f.stem == "stake" else round(12 * im.width / max(im.width, im.height), 1)   # others: ~12 px across
+    long = im.width > 2 * im.height   # long things (stake, microphone) fly point-first; round ones tumble
+    w = LEN if f.stem == "stake" else 15 if long else round(12 * im.width / max(im.width, im.height), 1)   # others: ~12 px across
     h = round(w * im.height / im.width, 1)
-    out[f.stem] = {"src": b64(shrink(im, w, h)), "w": w, "h": h}
+    out[f.stem] = {"src": b64(shrink(im, w, h)), "w": w, "h": h, "long": long}
 block = "// STAKES (tools/pack_stakes.py)\nSPRITE_SRC.stakes = " + json.dumps(out) + ";\n// /STAKES"
 sp = root / "src/sprites_v2.js"; js = sp.read_text()
 js = re.sub(r"\n// STAKES .*?// /STAKES", "", js, flags=re.S).rstrip("\n") + "\n" + block + "\n"

@@ -959,7 +959,7 @@
   const sized=d=>({img:mkImg(d.src), w:d.w, h:d.h});
   const CARS=SPRITE_SRC.cars.map(sized);
   // Stakes Only projectiles: hand-drawn stake for everyone; a hero with their own art (SPRITE_SRC.stakes[id]) throws that
-  const STAKE_ART={}; for(const k in (SPRITE_SRC.stakes||{})) STAKE_ART[k]=sized(SPRITE_SRC.stakes[k]);
+  const STAKE_ART={}; for(const k in (SPRITE_SRC.stakes||{})) STAKE_ART[k]=Object.assign(sized(SPRITE_SRC.stakes[k]), {long:!!SPRITE_SRC.stakes[k].long});
   const stakeArt=id=>STAKE_ART[id]||STAKE_ART.stake;
   // traffic picks from a shuffled bag per road: every vehicle shows up before any repeats, and the same one
   // never comes twice in a row (not even across a reshuffle)
@@ -2540,9 +2540,9 @@
       else if(st.dy>0) ctx.rotate(Math.PI/2);
       const art=stakeArt(P[st.owner]&&P[st.owner].hero.id);
       if(art && imgReady(art.img)){
-        if(art!==STAKE_ART.stake && !st.car) ctx.rotate((st.spin=(st.spin||0)+0.25));   // a hero's own object tumbles in flight
-        const x0=art===STAKE_ART.stake?-art.w+6:-art.w/2;   // the stake's tip stays where the old one was
-        if(!st.car && art===STAKE_ART.stake){   // white speed streaks trailing behind, like the art
+        if(!art.long && !st.car) ctx.rotate((st.spin=(st.spin||0)+0.25));   // round objects (puck, ball) tumble; long ones fly point-first
+        const x0=art.long?-art.w+6:-art.w/2;   // a long object's front stays where the old stake's tip was
+        if(!st.car && art.long){   // white speed streaks trailing behind, like the art
           ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fillRect(x0-7,-1.5,5,0.75); ctx.fillRect(x0-10,0,6,0.75); ctx.fillRect(x0-6,1.5,4,0.75);
         }
         ctx.drawImage(art.img, x0, -art.h/2, art.w, art.h);
