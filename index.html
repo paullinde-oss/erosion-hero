@@ -679,7 +679,7 @@
   <div class="overlay dim hidden" id="statsScreen">
     <div class="panel hazard stats-panel">
       <div class="kicker" id="statsKicker">SITE 1</div>
-      <h2>ROUND STATS</h2>
+      <h2>CREW STATS</h2>
       <div class="st-cols" id="statsCols"></div>
       <div class="st-team" id="statsTeam"></div>
       <div class="menu"><button class="btn" data-act="statsNext">CONTINUE</button></div>
@@ -2384,7 +2384,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     particles=[]; popups=[]; banner=null;
     rainProgress=0; invulnTimer=0;
     player.layProgress=0; player.layTarget=null; player.laying=false; player.facing='down'; player.moving=false; player.sliding=false;
-    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; teamLost=0; for(const q of P) q.st=newStats(); roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; o.say=null; o.sayT=0; }
+    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; o.say=null; o.sayT=0; }
     midDrains=0; bandHist=[]; prevGap=9; sinceSpawn=9;
     if(lvl.type==='road' && lvl.dir==='up'){
       grid=[]; erosionTiles=[]; obstacles=[]; basins=[];
@@ -3012,6 +3012,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     startSound();
     applyDifficulty();
     score=0; displayScore=0; lives=maxLives(); curtainAccuracy=null; curtainAccs=[];
+    teamLost=0; for(const q of P) q.st=newStats();   // 2P stats add up over the whole run
     levelIdx=siteIdx||0;
     beginSite();
   }
@@ -3228,12 +3229,12 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     Snd.play(stageEndNext==='WIN'?'win':'clear');
   }
 
-  // 2P ROUND STATS: both heroes facing forward, what each one did this site, then on to the normal tally
+  // 2P CREW STATS (end of the run only): both heroes facing forward, what each one did over the whole game
   let statsShown=false, statsT=0;
   function showRoundStats(){
     const lvl=LEVELS[levelIdx], road=lvl.type==='road';
     const row=(l,v,cls)=>`<div class="st-row${cls?' '+cls:''}"><span>${l}</span><b>${v}</b></div>`;
-    $('statsKicker').textContent=`SITE ${levelIdx+1} OF ${LEVELS.length} · ${lvl.name}`;
+    $('statsKicker').textContent=stageEndNext==='WIN'?`ALL ${LEVELS.length} SITES SECURED!`:`GAME OVER · REACHED SITE ${levelIdx+1} OF ${LEVELS.length}`;
     $('statsCols').innerHTML=P.map(p=>{ const st=p.st||newStats(), net=st.plus-st.minus;
       return `<div class="st-col" style="--tc:${TAG_COL[p.i]}">
         <div class="st-name"><span class="st-tag">${p.i+1}P</span>${escapeHtml(p.hero.name)}</div>
@@ -4027,7 +4028,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
         stageEndT-=dt;
         if(stageEndT<=0){
           Snd.setTempo(1);
-          if(coop && !duel && !statsShown){ statsShown=true; showRoundStats(); break; }
+          if(coop && !duel && !statsShown && stageEndNext!=='CLEAR'){ statsShown=true; showRoundStats(); break; }   // only once the run is over: out of hearts, or the last site beaten
           statsShown=false;
           if(stageEndNext==='CLEAR') showLevelClear();
           else if(stageEndNext==='WIN') showEnding();
