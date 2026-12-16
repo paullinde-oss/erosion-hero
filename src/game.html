@@ -934,6 +934,7 @@
   /*@@HERO@@*/
   /*@@TILES@@*/
   /*@@SPRITES@@*/
+  /*@@WRESTLE_ART@@*/
 
   const IMAGES={};
   Object.keys(IMG_SRC).forEach(key=>{ const im=new Image(); im.src=IMG_SRC[key]; IMAGES[key]=im; });
@@ -1547,6 +1548,9 @@
     Slash:['kbA','action'],Period:['kbA','action'],Numpad0:['kbA','action'],ShiftRight:['kbA','action'],ControlRight:['kbA','action'],Enter:['kbA','start'],NumpadEnter:['kbA','start'],Backspace:['kbA','back'],
     KeyW:['kbB','up'],KeyS:['kbB','down'],KeyA:['kbB','left'],KeyD:['kbB','right'],
     Space:['kbB','action'],KeyQ:['kbB','action'],KeyE:['kbB','action'],ShiftLeft:['kbB','action'],ControlLeft:['kbB','action'],AltLeft:['kbB','action'],KeyZ:['kbB','action'],KeyX:['kbB','action'],Digit1:['kbB','start']};
+  // BMP Wrestle Fest needs two buttons per player: arrows player . = B, / = A; WASD player Q or Z = B, Space or X = A
+  const WR_KEYS={Period:['kbA','wb'],ShiftRight:['kbA','wb'],Slash:['kbA','wa'],Numpad0:['kbA','wa'],ControlRight:['kbA','wa'],
+    KeyQ:['kbB','wb'],KeyZ:['kbB','wb'],ShiftLeft:['kbB','wb'],Space:['kbB','wa'],KeyX:['kbB','wa'],KeyE:['kbB','wa'],ControlLeft:['kbB','wa'],AltLeft:['kbB','wa']};
   const kbCodes={}, srcHeld={}, padPrevAny={};
   let lastSrc=null;
   const kbCodeLatch={};
@@ -1588,7 +1592,8 @@
       const ax=gp.axes[0]||0, ay=gp.axes[1]||0;
       const st={up:B(12)||ay<-0.5, down:B(13)||ay>0.5, left:B(14)||ax<-0.5, right:B(15)||ax>0.5,
                 action:settings.padA!=null?B(settings.padA):(B(0)||B(1)||B(2)||B(3)||B(4)||B(5)),
-                back:settings.padA!=null?B(settings.padB):false, start:B(9), pause:B(8)};
+                back:settings.padA!=null?B(settings.padB):false, start:B(9), pause:B(8),
+                wa:settings.padA!=null?B(settings.padA):(B(1)||B(3)), wb:settings.padA!=null?B(settings.padB):(B(0)||B(2))};
       srcHeld['pad'+gp.index]=st;
       const any=gp.buttons.some(b=>b&&b.pressed)||Math.abs(ax)>0.5||Math.abs(ay)>0.5;
       if(any && !padPrevAny[gp.index]) lastSrc='pad'+gp.index;
@@ -1631,6 +1636,7 @@
       const h=srcHeld[k]={};
       for(const c in KB_SRC) if((kbCodes[c]||kbCodeLatch[c]) && KB_SRC[c][0]===k) h[KB_SRC[c][1]]=true;
     }
+    for(const c in WR_KEYS) if(kbCodes[c]||kbCodeLatch[c]) srcHeld[WR_KEYS[c][0]][WR_KEYS[c][1]]=true;   // wrestling: separate A and B keys
     for(const c in kbCodeLatch) kbCodeLatch[c]=false;
     srcHeld.kb={}; for(const k of ['kbA','kbB']) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.kb[b]=true;
     if(coop) for(const p of P){ const h=srcHeld[p.src]||{}; p.raw=h;
@@ -2422,9 +2428,12 @@
     duel=true; setupPlayers(2); codeUnlocked=true; startSound(); openCharSelect();
   }
   function duelBack(){
-    sfx.select(); duel=false; stakes=[]; setupPlayers(1); hideAll(); openAdmin({state:'TITLE'});
+    sfx.select(); duel=false; wrestle=false; wr=null; stakes=[]; setupPlayers(1); hideAll(); openAdmin({state:'TITLE'});
   }
   function startDuel(){
+    $('duelEndScreen').querySelector('h2').textContent=isWrestlePair()?'WRESTLE FEST':'STAKES ONLY';
+    if(isWrestlePair()) return startWrestle();
+    wrestle=false; wr=null;
     startSound(); duel=true; coop=true;
     levelIdx=LEVELS.findIndex(l=>l.type==='road' && l.dir!=='up');   // Main Street, frozen
     loadLevel(levelIdx);
@@ -2696,7 +2705,7 @@
     menuFocus=['easy','medium','hard'].indexOf(runDiff); refreshFocus();
   }
   function goTitle(){
-    duel=false; stakes=[];
+    duel=false; wrestle=false; wr=null; stakes=[];
     state='TITLE'; titleSel='play'; renderTitleSel(); codeUnlocked=false; cheatPos=0; csTier=0;
     if(CODE_IDS.includes(HERO.id)) HERO=CREW[0];
     hideAll(); show('titleScreen');
@@ -3976,6 +3985,7 @@
       case 'PLAYING':
         if(coop) P.forEach(p=>{ if(p.inv>0) p.inv-=dt; });
         else if(invulnTimer>0) invulnTimer-=dt;
+        if(wrestle){ updateWrestle(dt); break; }
         if(duel){ updateDuel(dt); break; }
         if(lvl.type==='road'){
           rainProgress+=dt/lvl.duration;
@@ -5481,6 +5491,7 @@
     // nothing to draw behind the title screen, or the operator menu opened from it
     const fromTitle=st=>st==='TITLE'||st==='HOWTO'||(st==='BOARD'&&boardFromTitle);
     if(fromTitle(state) || (state==='ADMIN' && (!preAdmin || fromTitle(preAdmin.state))) || (state==='PIN' && pin && fromTitle(pin.back.state))) return;
+    if(wrestle && wr){ drawWrestle(); return; }
     const lvl=LEVELS[levelIdx];
     const sx=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0;
     const sy=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0;
@@ -5501,6 +5512,8 @@
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
     drawHud(lvl);
   }
+
+  /*@@WRESTLE@@*/
 
   // =====================================================================
   //  MAIN LOOP
@@ -5576,7 +5589,7 @@
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaControls(){ openControls(); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaControls(){ openControls(); }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),hp:o.hp}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
   };
