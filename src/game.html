@@ -957,6 +957,7 @@
   IMAGES.cone=mkImg(SPRITE_SRC.cone); IMAGES.boat=mkImg(SPRITE_SRC.boat);
   ['inspDown','inspUp','inspSide'].forEach(k=>{ WALK[k]=SPRITE_SRC[k].map(mkImg); });
   const sized=d=>({img:mkImg(d.src), w:d.w, h:d.h});
+  const BOAT_DOWN=SPRITE_SRC.boatDown?sized(SPRITE_SRC.boatDown):null;   // Lakeshore: bow pointing down the screen
   const CARS=SPRITE_SRC.cars.map(sized);
   // Stakes Only projectiles: hand-drawn stake for everyone; a hero with their own art (SPRITE_SRC.stakes[id]) throws that
   const STAKE_ART={}; for(const k in (SPRITE_SRC.stakes||{})) STAKE_ART[k]=Object.assign(sized(SPRITE_SRC.stakes[k]), {long:!!SPRITE_SRC.stakes[k].long});
@@ -2330,7 +2331,7 @@
     particles=[]; popups=[]; banner=null;
     rainProgress=0; invulnTimer=0;
     player.layProgress=0; player.layTarget=null; player.laying=false; player.facing='down'; player.moving=false; player.sliding=false;
-    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; o.say=null; o.sayT=0; }
+    siteStats={covers:0,hits:0,timeLeft:0,bare:0}; roll16=null; roll16Timer=ROLL16_FIRST; for(const o of heroObjs()){ o.has16=false; o.layPartner=null; o.say=null; o.sayT=0; o.boatView=lvl.type==='curtain' && lvl.dir!=='right'?'down':'side'; }
     midDrains=0; bandHist=[]; prevGap=9; sinceSpawn=9;
     if(lvl.type==='road' && lvl.dir==='up'){
       grid=[]; erosionTiles=[]; obstacles=[]; basins=[];
@@ -3843,6 +3844,11 @@
     const vA=Math.max(0, right?v.x:v.y);   // one pass: the curtain only pays out toward the far anchor
     const vC=right?v.y:v.x;
     if(right) player.facing='right'; else if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
+    // heading down the screen (Lakeshore): bow-down view; steering mostly sideways switches back to the side view
+    if(right) player.boatView='side';
+    else if(v.y>0 && v.y>=Math.abs(v.x)) player.boatView='down';
+    else if(v.x!==0) player.boatView='side';
+    else if(!player.boatView) player.boatView='down';
     player.moving=(vA>0||vC!==0);
     // river current shoves the boat away from the bank, in gusts
     const drift=lvl.current ? lvl.current*(0.75+0.35*Math.sin(curtainTime*1.3)) : 0;
@@ -5341,6 +5347,12 @@
     const p=player, dw=35, dh=13;
     const bob=Math.round(Math.sin(gameTime*3)*0.6);
     const dx=Math.round(p.x+p.w/2-dw/2), dy=Math.round(p.y+p.h/2-dh/2)+bob;
+    if(p.boatView==='down' && BOAT_DOWN && imgReady(BOAT_DOWN.img)){
+      const bw=BOAT_DOWN.w, bh=BOAT_DOWN.h, x=Math.round(p.x+p.w/2-bw/2), y=Math.round(p.y+p.h/2-bh/2)+bob;
+      ctx.fillStyle='rgba(10,40,60,.3)'; ctx.beginPath(); ctx.ellipse(x+bw/2, y+bh*0.55, bw*0.45, bh*0.42, 0, 0, Math.PI*2); ctx.fill();
+      ctx.drawImage(BOAT_DOWN.img, x, y, bw, bh);
+      drawPTag(x+bw/2, y-2); return;
+    }
     ctx.fillStyle='rgba(10,40,60,.35)';
     ctx.beginPath(); ctx.ellipse(dx+dw/2, dy+dh-2, dw*0.45, 3, 0, 0, Math.PI*2); ctx.fill();
     if(p.facing==='left'){ ctx.save(); ctx.scale(-1,1); ctx.drawImage(IMAGES.boat, -(dx+dw), dy, dw, dh); ctx.restore(); }
