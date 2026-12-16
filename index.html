@@ -4955,10 +4955,10 @@ SPRITE_SRC.stakes = {"stake": {"src": "data:image/png;base64,iVBORw0KGgoAAAANSUh
       const o=it.o, ox=Math.round(o.x), oy=Math.round(o.y);
       drawWheelShadow(o, ox, oy);
       if(o.kind!=='bike'){
-        const hy=oy+o.h*0.62;
+        const k=o.kind==='truck'?2:1, hy=oy+o.h*(k>1?0.8:0.62);   // (the semi's headlights sit low on its bumper)   // the big BMP semi throws beams twice the size
         ctx.fillStyle='rgba(255,240,170,.18)';
-        if(o.flip){ ctx.beginPath(); ctx.moveTo(ox+o.w-2,hy-2); ctx.lineTo(ox+o.w+26,hy-7); ctx.lineTo(ox+o.w+26,hy+6); ctx.lineTo(ox+o.w-2,hy+2); ctx.fill(); }
-        else { ctx.beginPath(); ctx.moveTo(ox+2,hy-2); ctx.lineTo(ox-26,hy-7); ctx.lineTo(ox-26,hy+6); ctx.lineTo(ox+2,hy+2); ctx.fill(); }
+        if(o.flip){ ctx.beginPath(); ctx.moveTo(ox+o.w-2,hy-2*k); ctx.lineTo(ox+o.w+26*k,hy-7*k); ctx.lineTo(ox+o.w+26*k,hy+6*k); ctx.lineTo(ox+o.w-2,hy+2*k); ctx.fill(); }
+        else { ctx.beginPath(); ctx.moveTo(ox+2,hy-2*k); ctx.lineTo(ox-26*k,hy-7*k); ctx.lineTo(ox-26*k,hy+6*k); ctx.lineTo(ox+2,hy+2*k); ctx.fill(); }
       }
       if(o.flip){ ctx.save(); ctx.scale(-1,1); ctx.drawImage(o.sprite.img, -(ox+o.w), oy, o.w, o.h); ctx.restore(); }   // Stakes Only: right-bound traffic
       else ctx.drawImage(o.sprite.img, ox, oy, o.w, o.h);   // vehicle sprites face left, the way traffic drives (Gemini cars are stored flipped)
@@ -5207,8 +5207,9 @@ SPRITE_SRC.stakes = {"stake": {"src": "data:image/png;base64,iVBORw0KGgoAAAANSUh
       else { ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(ox+2, oy+3, o.w, o.h); }
       // headlight beams ahead of each car
       ctx.fillStyle='rgba(255,240,170,.16)';
-      if(o.dir==='down'){ ctx.beginPath(); ctx.moveTo(ox+3,oy+o.h); ctx.lineTo(ox-3,oy+o.h+22); ctx.lineTo(ox+o.w+3,oy+o.h+22); ctx.lineTo(ox+o.w-3,oy+o.h); ctx.fill(); }
-      else { ctx.beginPath(); ctx.moveTo(ox+3,oy); ctx.lineTo(ox-3,oy-22); ctx.lineTo(ox+o.w+3,oy-22); ctx.lineTo(ox+o.w-3,oy); ctx.fill(); }
+      const L=o.kind==='truck'?44:22, sp=o.kind==='truck'?6:3;   // BMP semi: beams twice as long and wider
+      if(o.dir==='down'){ ctx.beginPath(); ctx.moveTo(ox+3,oy+o.h); ctx.lineTo(ox-sp,oy+o.h+L); ctx.lineTo(ox+o.w+sp,oy+o.h+L); ctx.lineTo(ox+o.w-3,oy+o.h); ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(ox+3,oy); ctx.lineTo(ox-sp,oy-L); ctx.lineTo(ox+o.w+sp,oy-L); ctx.lineTo(ox+o.w-3,oy); ctx.fill(); }
       if(o.dir==='down'){ ctx.save(); ctx.translate(ox+o.w, oy+o.h); ctx.rotate(Math.PI); ctx.drawImage(o.sprite.img,0,0,o.w,o.h); ctx.restore(); }
       else ctx.drawImage(o.sprite.img, ox, oy, o.w, o.h);
     }
