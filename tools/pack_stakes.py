@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 root = Path(__file__).resolve().parent.parent; P = root / "art/hq/stakes"
-SPIRAL = {"doug": 11}   # not long, but should fly point-first (a football spiral), at this length
+SPIRAL = {"doug": 11, "wayne": 9}   # not long, but fly point-first (football spiral, puck sliding flat), at this length
 LEN = 22   # logical length of the default stake (the old pixel stake was 12)
 def main_piece(im):
     """the leftmost full-size object (at least 60% of the biggest), with loose speed streaks and sparkles erased"""
