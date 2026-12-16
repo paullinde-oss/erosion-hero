@@ -336,6 +336,8 @@
   .st-row b{ color:var(--hazard); font-weight:normal; }
   .st-row.bad b{ color:var(--danger); }
   .st-row.total{ border-top:calc(var(--u)*1) dotted var(--panel-line); padding-top:calc(var(--u)*2.5); font-size:calc(var(--u)*5.5); color:#fff; }
+  .st-hearts{ display:inline-flex; gap:calc(var(--u)*1); align-items:center; }
+  .st-hearts img{ width:calc(var(--u)*5.6); height:calc(var(--u)*4.8); image-rendering:pixelated; }
   .st-team{ font-size:calc(var(--u)*4); color:var(--danger); min-height:calc(var(--u)*4); text-align:center; }
   .big-score{ display:flex; flex-direction:column; align-items:center; gap:calc(var(--u)*3); }
   .big-score span{ font-size:calc(var(--u)*6); color:var(--muted); }
@@ -1137,7 +1139,8 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
       $('howMove').textContent=cf?'D-pad':'Joystick / arrows';
       $('howHoldKey').textContent=cf?'HOLD A':'HOLD';
       $('howHold').innerHTML=cf?'On <b>bare soil</b> or an <b>open drain</b>':'Action button on <b>bare soil</b> to lay a blanket'; }
-    document.querySelectorAll('[data-prize]').forEach(el=>{ el.textContent=settings.prize||''; el.style.display=settings.prize?'':'none'; });
+    { const pz=settings.mode==='show'?(settings.prize||''):'';   // the booth's prize banner never shows on the online (public) board
+    document.querySelectorAll('[data-prize]').forEach(el=>{ el.textContent=pz; el.style.display=pz?'':'none'; }); }
     if($('prizeBtn')) $('prizeBtn').textContent=settings.prize?'EDIT':'ADD';
     Snd.setVolumes();
     const heard=soundOn() && Snd.running;
@@ -2026,7 +2029,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
   function coverBy(b){ return coop ? P.some(p=>!p.out && p.held.action && overlapR(p.o,b)) : (held.action && overlapR(player,b)); }
   // 2P round stats: what each hero did this site (shown on the ROUND STATS screen); team misses go to teamLost
   let teamLost=0;
-  const newStats=()=>({blankets:0, basins:0, caught:0, hits:0, plus:0, minus:0});
+  const newStats=()=>({blankets:0, basins:0, hearts:0, plus:0, minus:0});
   function credit(p, k, pts){ if(!coop || !p || !p.st) return; if(k) p.st[k]++; if(pts>0) p.st.plus+=pts; else if(pts<0) p.st.minus-=pts; }
   function basinCredit(b){ if(coop) credit(P.find(p=>!p.out && p.held.action && overlapR(p.o,b)), 'basins', PTS_COVER); }
   const heroObjs=()=>coop?P.map(p=>p.o):[player];
@@ -3179,7 +3182,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     lives-=amount;                     // 2 players share the one pool of hearts
     if(!coop || curP) invulnTimer=INVULN_TIME;   // the hero who was hit blinks; team misses (washout, drain) don't
     siteStats.hits++;
-    if(coop){ if(curP) credit(curP, /CAUGHT/.test(msg)?'caught':'hits', -pen); else teamLost+=pen; }
+    if(coop){ if(curP){ if(curP.st) curP.st.hearts+=amount; credit(curP, null, -pen); } else teamLost+=pen; }
     score=Math.max(0,score-pen);
     lostHeartT=0.8;
     shake(4,0.35); hitFlash=1;
@@ -3237,8 +3240,7 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
         <img class="st-hero" alt="" src="${p.hero.down.idle.src}">
         ${row('BLANKETS ROLLED', st.blankets)}
         ${row('CATCH BASINS PROTECTED', st.basins)}
-        ${row('CAUGHT BY INSPECTOR', st.caught, st.caught?'bad':'')}
-        ${row('HIT BY CAR', st.hits, st.hits?'bad':'')}
+        ${row('HEARTS LOST', st.hearts?heartIcons(st.hearts):'0', st.hearts?'bad':'')}
         ${row('POINTS EARNED', '+'+st.plus)}
         ${row('POINTS LOST', st.minus?'-'+st.minus:'0', st.minus?'bad':'')}
         ${row('TOTAL', (net>0?'+':'')+net, 'total'+(net<0?' bad':''))}
@@ -3246,6 +3248,11 @@ SPRITE_SRC.birdhouses = [{"src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA
     $('statsTeam').textContent=teamLost?`TEAM MISSES (DRAINS, WASHOUTS, BARE SOIL): -${teamLost}`:'';
     statsT=0; state='STATS'; show('statsScreen');
   }
+  // the HUD's pixel heart as a little inline SVG, one per heart lost (a count after 6)
+  const HEART_SVG='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7 6" shape-rendering="crispEdges">${
+    HEART.flatMap((r,y)=>[...r].map((ch,x)=>ch==='.'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="${HEART_PAL[ch]}"/>`)).join('')}</svg>`);
+  function heartIcons(n){ n=Math.round(n); const k=Math.min(n,6);
+    return '<span class="st-hearts">'+('<img alt="" src="'+HEART_SVG+'">').repeat(k)+(n>k?' x'+n:'')+'</span>'; }
   function statsDone(){ if(state!=='STATS') return; state='STAGE_END'; stageEndT=0; }
   function grade(acc){ return acc>=95?'S':acc>=85?'A':acc>=70?'B':acc>=50?'C':'D'; }
 
