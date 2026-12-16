@@ -38,22 +38,55 @@ def shrink(a, m, scale):
     A = q[..., 3]; rgb = np.clip(q[..., :3] * 255 / np.maximum(A[..., None], 1), 0, 255)
     return Image.fromarray(np.dstack([rgb, np.where(A > 100, 255, 0)]).astype(np.uint8), "RGBA")
 
-def sprite(path, fx=320, fy=424):
+# Where the face is in each frame (for blood): which end of the figure the head is at.
+HEAD_SIDE = {"down": "left", "pinned": "left", "held": "left", "thrown-air": "left", "thrown-land": "left",
+             "roll": "left", "fall": "left", "suplex": "left", "dive": "right", "thrown-up": "bottom",
+             "elbowdrop": {"hogan": "left", "brett": "right"}}
+ARMS_UP = {"victory", "slam-lift", "climb", "special-1"}   # fists above the head: look a bit lower
+
+def head_point(m, key, who, fx, fy):
+    """head centre in logical px from the feet point, from the silhouette's end where the head is"""
+    side = HEAD_SIDE.get(key, "top"); side = side.get(who, "top") if isinstance(side, dict) else side
+    if key in ARMS_UP and side == "top": side = "top2"
+    ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); H, Wd = y1 - y0, x1 - x0
+    sel = {"top": ys < y0 + 0.2 * H, "top2": (ys > y0 + 0.16 * H) & (ys < y0 + 0.36 * H), "bottom": ys > y1 - 0.22 * H,
+           "left": xs < x0 + 0.22 * Wd, "right": xs > x1 - 0.22 * Wd}[side]
+    return round((xs[sel].mean() - fx) / SPR, 2), round((ys[sel].mean() - fy) / SPR, 2)
+
+def sprite(path, fx=320, fy=424, key="", who=""):
     a, m = keyed(path); ys, xs = np.where(m)
+    hx, hy = head_point(m, key, who, fx, fy)
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     # snap the crop to a 9px grid so 9 source px -> 8 stored px stays aligned frame to frame
     x0 -= (x0 - fx) % 9; y0 -= (y0 - fy) % 9
     im = shrink(a[y0:y1, x0:x1], m[y0:y1, x0:x1], S_SPR)
     return {"src": b64(im, Q), "w": im.width / 4, "h": im.height / 4,
-            "ox": round((x0 - fx) / SPR, 3), "oy": round((y0 - fy) / SPR, 3)}
+            "ox": round((x0 - fx) / SPR, 3), "oy": round((y0 - fy) / SPR, 3), "hx": hx, "hy": hy}
 
 def char(who):
     out = {}
     for f in sorted((W / who).glob(f"{who}-*.png")):
         name = f.stem[len(who) + 1:]; key, _, n = name.rpartition("-")
-        if n.isdigit(): out.setdefault(key, []).append((int(n), sprite(f)))
-        else: out[name] = [(0, sprite(f))]
-    return {k: [s for _, s in sorted(v, key=lambda t: t[0])] for k, v in out.items()}
+        if n.isdigit(): out.setdefault(key, []).append((int(n), sprite(f, key=key, who=who)))
+        else: out[name] = [(0, sprite(f, key=name, who=who))]
+    res = {k: [s for _, s in sorted(v, key=lambda t: t[0])] for k, v in out.items()}
+    if who in ("hogan", "brett") and (root / "art" / "hq" / f"walk_{who}.jpg").exists(): res.update(updown(who))
+    return res
+
+# Walking toward / away from the camera: the main game's full-size walk sheet (art/hq/walk_<id>.jpg,
+# green screen, 8 figures: front idle, front walk x2, back walk x2, side x3), scaled to wrestler height.
+_cut = {"__file__": str(root / "tools" / "cut_hq.py")}; exec((root / "tools" / "cut_hq.py").read_text().split("\ndef shrink")[0].split("\ndef recut")[0], _cut)
+def updown(who):
+    a = np.array(Image.open(root / "art" / "hq" / f"walk_{who}.jpg").convert("RGB")).astype(int)
+    m, boxes = _cut["pieces"](a, 8)
+    sc = 400 / (boxes[0][3] - boxes[0][1]) / SPR * 4   # same height as the 400px wrestling frames
+    fr = []
+    for x0, y0, x1, y1 in boxes[:5]:
+        im = shrink(a[y0:y1, x0:x1], m[y0:y1, x0:x1], sc); mm = m[y0:y1, x0:x1]
+        ys, xs = np.where(mm); top = ys < 0.3 * (y1 - y0)
+        fr.append({"src": b64(im, Q), "w": im.width / 4, "h": im.height / 4, "ox": -im.width / 8, "oy": -im.height / 4,
+                   "hx": round((xs[top].mean() - (x1 - x0) / 2) * sc / 4, 2), "hy": round((ys[top].mean() - (y1 - y0)) * sc / 4, 2), "big": 1})
+    return {"walk-down": [fr[1], fr[0], fr[2], fr[0]], "walk-up": [fr[3], fr[4], fr[3], fr[4]]}
 
 def jpg(im, q=86):
     b = io.BytesIO(); im.convert("RGB").save(b, "JPEG", quality=q); return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()

@@ -1,10 +1,10 @@
   // =====================================================================
   //  BMP WRESTLE FEST: a secret 90s-arcade wrestling match. Pick Hogan and Brett in Stakes Only.
   //  B = punch, A = kick (up close: grapple), A+B = jump (B/A in the air = jump kick),
-  //  hold away from a nearby opponent = block (stand your ground), double-tap left/right = run
+  //  double-tap left/right = run
   //  (B clothesline, A dropkick, bounce off the ropes).
   //  Grapple: mash A/B. Let go = body slam, hold toward = suplex, hold up/down = signature move.
-  //  Big moves need more mashing; out-mash the attacker to block or counter.
+  //  Big moves need more mashing; out-mash the attacker to break it or counter.
   //  A in a front corner = climb the turnbuckle; A/B up top = dive (elbow drop on a downed opponent).
   //  Hold toward the ropes at the edge of the ring = roll out (front or sides); hold toward the ring = roll in.
   //  A next to a downed opponent (both in the ring) = pin. Healthy wrestlers often kick out; the ref counts 1-2-3.
@@ -14,7 +14,7 @@
   const WR_IMG={};
   function wrArt(){   // images are made the first time a match starts, not at page load
     if(WR_IMG.ready) return WR_IMG;
-    for(const who of ['hogan','brett','ref']){ WR_IMG[who]={}; for(const k in WR[who]) WR_IMG[who][k]=WR[who][k].map(f=>({img:mkImg(f.src), w:f.w, h:f.h, ox:f.ox, oy:f.oy})); }
+    for(const who of ['hogan','brett','ref']){ WR_IMG[who]={}; for(const k in WR[who]) WR_IMG[who][k]=WR[who][k].map(f=>({...f, src:undefined, img:mkImg(f.src)})); }
     WR_IMG.arena=mkImg(WR.arena);
     WR_IMG.ropes={}; for(const k in WR.ropes){ const r=WR.ropes[k]; WR_IMG.ropes[k]={img:mkImg(r.src), x:r.x, y:r.y, w:r.w, h:r.h}; }
     WR_IMG.logo={img:mkImg(WR.logo.src), w:WR.logo.w, h:WR.logo.h};
@@ -37,8 +37,8 @@
     wrArt(); startSound(); duel=true; coop=true; wrestle=true;
     basins=[]; obstacles=[]; stakes=[]; particles=[]; popups=[]; banner=null; duelWin=null;
     const mk=(p,k)=>({p, who:p.hero.id, x:k?160:96, z:165, y:0, face:k?-1:1, st:'idle', t:0, hp:100, out:false,
-      run:0, kb:0, combo:0, comboT:0, downT:0, esc:0, prev:{}, tap:{left:-9,right:-9}, didHit:false, flash:0, block:0, edge:0, edgeK:'', fr:null, jk:false, dz:0, dx:0});
-    wr={phase:'intro', t:0, w:[mk(P[0],0), mk(P[1],1)], pin:null, move:null, lock:null, winner:null, winT:0, outT:0, outNag:0,
+      run:0, kb:0, combo:0, comboT:0, downT:0, esc:0, prev:{}, tap:{left:-9,right:-9}, didHit:false, flash:0, edge:0, edgeK:'', fr:null, jk:false, dz:0, dx:0});
+    wr={phase:'intro', t:0, w:[mk(P[0],0), mk(P[1],1)], pin:null, move:null, lock:null, winner:null, winT:0, outT:0, outNag:0, drops:[],
       ref:{x:128, z:142, face:1, t:0, fr:'idle', tx:128, tz:142, wait:1, at:false}};
     P.forEach(p=>{ p.lives=1; p.inv=0; p.out=false; });
     score=0; lives=0;
@@ -74,14 +74,9 @@
   }
   function wrHit(att, o, dmg, push, knock){
     if(['down','fall','pinned','getup','move','roll','leap','pin','victory','lockup'].includes(o.st)) return false;
-    const fromFront=Math.sign(att.x-o.x)===o.face;
-    if(o.block>0 && fromFront && !knock){   // blocked: chip damage, small push back
-      o.hp=Math.max(1,o.hp-1); o.kb=att.face*push*0.4; o.flash=0.08; o.blockT=0.2;
-      burst((o.x+att.x)/2, o.z-26, 6, ['#fff','#cfe6f2'], 30, 0.25);
-      Snd.tone(1400,0.04,{gain:0.04}); Snd.tone(900,0.05,{gain:0.03}); return true;
-    }
     o.hp=Math.max(0,o.hp-dmg); o.kb=att.face*push; o.flash=0.12; o.combo++; o.comboT=1.1;
     burst(o.x-att.face*3, o.z-o.y-28, 8, ['#fff','#ffd23a','#ff6a3a'], 50, 0.3);
+    wrBleed(o, att.face, dmg>=10?7:4);
     wrSmack(); shake(knock?2.5:1.2, knock?0.22:0.1);
     const air=o.y>2||o.st==='perch'||o.st==='climb';
     if(knock || air || o.combo>=4 || o.hp<=0) wrKnockDown(o, -att.face, att.face*push*1.4);
@@ -106,7 +101,7 @@
     if(wr.move) wrUpdateMove(dt);
     for(const o of wr.w){
       const opp=o===A?B:A, {h,e}=wrInput(o), px=o.x, pz=o.z;
-      o.t+=dt; if(o.flash>0) o.flash-=dt; if(o.blockT>0) o.blockT-=dt; if(o.comboT>0){ o.comboT-=dt; if(o.comboT<=0) o.combo=0; }
+      o.t+=dt; if(o.flash>0) o.flash-=dt; if(o.comboT>0){ o.comboT-=dt; if(o.comboT<=0) o.combo=0; }
       if(o.st==='move'){ if(o===wr.move?.on && (e.wa||e.wb)) wr.move.mash++; continue; }
       if(o.kb){ o.x+=o.kb*dt*4; o.kb*=Math.pow(0.02,dt); if(Math.abs(o.kb)<0.4) o.kb=0; }
       const dx=(h.right?1:0)-(h.left?1:0), dz=(h.down?1:0)-(h.up?1:0);
@@ -114,15 +109,13 @@
         if(wrCanAct(o) && gameTime-o.tap[d]<0.28){ wrSetSt(o,'run'); o.run=d==='right'?1:-1; o.face=o.run; }
         o.tap[d]=gameTime;
       }
-      o.block=0; o.dx=0; o.dz=0;
+      o.dx=0; o.dz=0;
       const dist=Math.abs(opp.x-o.x), dzz=Math.abs(opp.z-o.z), same=o.out===opp.out;
       switch(o.st){
         case 'idle': case 'walk': {
           o.face=opp.x>=o.x?1:-1;
-          // hold away with the opponent close = block and stand your ground; far away it just walks
-          o.block=(dx && dx===-o.face && same && dist<64 && dzz<16 && opp.st!=='down')?1:0;
-          if(!o.block){ o.x+=dx*WR_WALK*dt; o.z+=dz*WR_DEPTH*dt; o.dx=dx; o.dz=dz; }
-          const mv=!o.block&&(dx||dz); if(mv&&o.st==='idle') o.st='walk'; else if(!mv&&o.st==='walk') o.st='idle';
+          o.x+=dx*WR_WALK*dt; o.z+=dz*WR_DEPTH*dt; o.dx=dx; o.dz=dz;
+          const mv=dx||dz; if(mv&&o.st==='idle') o.st='walk'; else if(!mv&&o.st==='walk') o.st='idle';
           if(wrEdge(o,h,dx,dz,dt)) break;
           const corner=!o.out && o.z>WR_Z1-6 && WR_PERCH.find(c=>Math.abs(o.x-c.x)<9);
           if((e.wa&&h.wb)||(e.wb&&h.wa)){ wrStartJump(o); }
@@ -402,7 +395,7 @@
   }
   function wrWinMatch(w, msg){
     wrBell(); wr.phase='end'; wr.winner=w; wr.winT=4; wr.lock=null; wr.move=null;
-    wrSetSt(w,'victory'); w.y=0; w.block=0;
+    wrSetSt(w,'victory'); w.y=0;
     duelWin=w.p; wrBan(msg,'good',3.2); Snd.play('win');
   }
   function wrUpdateOutside(dt){
@@ -494,21 +487,53 @@
       case 'pinned': return K('pinned');
       case 'taunt': return K('taunt');
       case 'victory': return K('victory');
-      default: return (o.block||o.blockT>0)?K('block'):K('idle', Math.floor(gameTime*2.2)%2);
+      default: return K('idle', Math.floor(gameTime*2.2)%2);
     }
   }
-  function wrSprite(art, key, i, x, z, y, face, flash){
+  function wrSprite(art, key, i, x, z, y, face, flash, blood, seed){
     const fs=art[key]||art.idle, f=fs[Math.min(i,fs.length-1)]||fs[0]; if(!imgReady(f.img)) return;
+    const src=blood>0&&f.hx!=null?wrBloodied(f,blood,seed||0):f.img;
     ctx.save(); ctx.translate(Math.round(x*2)/2, Math.round((z-y)*2)/2); if(face<0) ctx.scale(-1,1);
-    ctx.drawImage(f.img, f.ox, f.oy, f.w, f.h);
-    if(flash>0){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55; ctx.drawImage(f.img, f.ox, f.oy, f.w, f.h); }
+    ctx.drawImage(src, 0, 0, src.width, src.height, f.ox, f.oy, f.w, f.h);
+    if(flash>0){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55; ctx.drawImage(src, 0, 0, src.width, src.height, f.ox, f.oy, f.w, f.h); }
     ctx.restore();
   }
+  // ---------- blood ----------
+  // Face blood builds as health drops: red spots painted over the head (only on the sprite's own pixels),
+  // in the same places every frame. Hits spray a few drops that land on the mat.
+  const WR_SPOTS=(()=>{ let r=7; const rnd=()=>((r=(r*16807)%2147483647)/2147483647); const out=[];
+    for(let i=0;i<28;i++){ const a=rnd()*Math.PI*2, d=Math.sqrt(rnd())*0.85; out.push([Math.cos(a)*d, Math.sin(a)*d*0.8-0.1, 0.45+rnd()*0.55, rnd()]); }
+    return out; })();
+  const WR_BC=document.createElement('canvas'), wrBx=WR_BC.getContext('2d');
+  function wrBloodied(f, amt, seed){
+    const img=f.img, W=img.naturalWidth||img.width, H=img.naturalHeight||img.height, k=W/f.w;
+    WR_BC.width=W; WR_BC.height=H;   // resizing also clears it
+    wrBx.globalCompositeOperation='source-over'; wrBx.drawImage(img,0,0);
+    wrBx.globalCompositeOperation='source-atop';
+    const up=f.hy<-25||f.big;   // upright: the head point is the top of the head, so move down onto the face
+    const cx=(f.hx-f.ox+(up&&!f.big?1:0))*k, cy=(f.hy-f.oy+(f.big?4.5:up?3:0))*k, R=(f.big?4.2:3.2)*k, n=Math.round(amt*14);
+    for(let j=0;j<n;j++){
+      const [u,v,r,c]=WR_SPOTS[(j+seed*9)%WR_SPOTS.length], px=cx+u*R, py=cy+v*R, rr=r*k*(0.7+amt*0.5);
+      wrBx.fillStyle=c<0.4?'#7a0a10':c<0.8?'#a8121c':'#c8222a';
+      wrBx.beginPath(); wrBx.arc(px,py,rr,0,Math.PI*2); wrBx.fill();
+      if(up && c>0.55 && amt>0.35){ const L=(1+amt*3)*k*c; wrBx.fillRect(px-rr*0.45, py, rr*0.9, L); }   // runs down the face
+    }
+    return WR_BC;
+  }
+  function wrBleed(o, dir, n){
+    const hx=o.x+(o.face>0?1:-1)*0.5, hy=o.z-o.y-37;
+    burst(hx, hy, n, ['#a8121c','#c8222a','#7a0a10'], 38, 0.45);
+    for(let i=0;i<Math.ceil(n/3);i++){
+      if(wr.drops.length>48) wr.drops.shift();
+      wr.drops.push({x:o.x+dir*(4+Math.random()*10), z:o.z+(Math.random()*4-2), r:0.6+Math.random()*1.1, c:Math.random()<0.5?'#7a0a10':'#94101a'});
+    }
+  }
+  const wrBloodAmt=o=>clamp((85-o.hp)/70,0,1);
   function wrShadow(x,z,w){ ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, z, w, 2, 0, 0, Math.PI*2); ctx.fill(); }
   function wrDrawWrestler(o){
     const [k,i]=wrFrame(o), flat=['down','pinned','fall','held','thrown-air','thrown-land','roll','dive','elbowdrop','special-1'].includes(k);
     if(o.st!=='perch'&&o.st!=='climb') wrShadow(o.x, o.z, flat?12:8);
-    wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash);
+    wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash, k==='walk-up'?0:wrBloodAmt(o), o.who==='brett'?1:0);   // no face to bleed on from behind
   }
   function wrDrawRef(){
     const r=wr.ref, art=WR_IMG.ref;
@@ -525,6 +550,7 @@
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,sx*RENDER_SCALE,sy*RENDER_SCALE);
     const ar=WR_IMG.arena;
     if(imgReady(ar)) ctx.drawImage(ar, 0, WR_TOP, 256, 192);
+    for(const d of wr.drops){ ctx.fillStyle=d.c; ctx.beginPath(); ctx.ellipse(d.x, d.z, d.r*1.4, d.r*0.6, 0, 0, Math.PI*2); ctx.fill(); }   // blood on the mat
     // back and side ropes sit behind anyone standing in the ring; the front ropes cross in front of them
     wrDrawRope('back'); wrDrawRope('left'); wrDrawRope('right');
     const ins=[...wr.w.filter(o=>!wrFront(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:wrDrawRef}].sort((a,b)=>a.z-b.z);
@@ -567,7 +593,7 @@
         text('VS', 128, 156, {align:'center', color:'#fff3c4'});
         text(`${P[1].hero.name}`, 186, 156, {align:'center', color:TAG_COL[1]});
       }
-      if(wr.t>1){ [['B PUNCH   A KICK   A+B JUMP',172], ['A UP CLOSE = GRAPPLE, MASH!',184], ['HOLD UP/DOWN = SIGNATURE MOVE',196], ['BACK = BLOCK   TAP TAP = RUN',208], ['A IN A CORNER = CLIMB',220], ['A BY A DOWNED WRESTLER = PIN',232]]
+      if(wr.t>1){ [['B PUNCH   A KICK   A+B JUMP',172], ['A UP CLOSE = GRAPPLE, MASH!',184], ['HOLD UP/DOWN = SIGNATURE MOVE',196], ['TAP TAP LEFT/RIGHT = RUN',208], ['A IN A CORNER = CLIMB',220], ['A BY A DOWNED WRESTLER = PIN',232]]
         .forEach(([s,y])=>text(s, 128, y, {align:'center', color:'#e8b923'})); }
     }
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,HUD_H*RENDER_SCALE);
