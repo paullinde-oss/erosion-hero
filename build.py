@@ -18,6 +18,13 @@ tiles = (root / "src" / "tiles_v2.js").read_text()
 sprites = (root / "src" / "sprites_v2.js").read_text()
 wrestle_art = (root / "src" / "wrestle_sprites.js").read_text()
 wrestle = (root / "src" / "wrestle.js").read_text()
+# wrestle.js is inlined into the game's scope: a function with the same name as one in game.html silently
+# replaces it (that once broke the PIN screen), so refuse to build if a top-level name is declared twice.
+import re as _re
+_g = (root / "src" / "game.html").read_text()
+_dup = [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", wrestle, _re.M))
+        if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g)]
+if _dup: raise SystemExit("wrestle.js redeclares names from game.html: " + ", ".join(sorted(_dup)))
 title_bg = (root / "src" / "title_bg.txt").read_text().strip()
 font = base64.b64encode((root / "src" / "pressstart2p-latin.woff2").read_bytes()).decode()
 b64 = lambda name: base64.b64encode((root / "src" / name).read_bytes()).decode()   # favicon: tools/build_favicon.py
