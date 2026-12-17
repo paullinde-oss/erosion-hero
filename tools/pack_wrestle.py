@@ -115,18 +115,20 @@ def rope_mask(a):
                                        ((xx <= 834 + 0.36 * (yy - 394) + 24) & (xx >= 834 + 0.36 * (yy - 318) - 24)))
     backtb = (yy <= 402) & (((xx >= 280) & (xx <= 352)) | ((xx >= 800) & (xx <= 872)))
     return keep & (front | side | posts) & ~backtb
-# ring-ropes.png (ropes + posts only, aligned with ring.png) when supplied, else cut from ring.png
+# ring-ropes.png (ropes + turnbuckles + posts only, aligned with ring.png) split by where they sit:
+#   back (far ropes + back posts, drawn behind everyone in the ring), front (near ropes + front posts, drawn over
+#   them) and the left/right side ropes, which the game draws in 1px columns sorted by depth with the wrestlers.
 rp = A / "ring-ropes.png"
 if rp.exists():
     pa, pm = keyed(rp); yy, xx = np.mgrid[0:pm.shape[0], 0:pm.shape[1]]
-    pm &= ~((yy <= 402) & (((xx >= 280) & (xx <= 352)) | ((xx >= 800) & (xx <= 872))))   # not the back corners
-    pm &= (yy >= 402) | (xx < 300) | (xx > 852)                                             # not the back ropes
+    parts = {"back": pm & (yy <= 402), "front": pm & (yy >= 488),
+             "left": pm & (yy > 402) & (yy < 488) & (xx < 576), "right": pm & (yy > 402) & (yy < 488) & (xx >= 576)}
+    data["ropes"] = {k: layer(pa, m) for k, m in parts.items()}
 else:
-    pa, pm = ra, rope_mask(ra)
-data["ropes"] = {"front": layer(pa, pm)}
+    data["ropes"] = {"front": layer(ra, rope_mask(ra))}
 # Combined two-wrestler sprites (640x448, pair centred on x=320, feet on y=424), art/hq/wrestle/grapple/:
 #   grapple-lockup-<n>.png (Hogan on the left), pin-hogan-<n>.png / pin-brett-<n>.png (named for the pinner;
-#   the pinned wrestler's head on the left) -> data["grapple"]["grapple-lockup"], ["pin-hogan"], ...
+#   the pinned wrestler's head on the left), leglock-brett-<n>.png (victim's head on the left) -> data["grapple"]["grapple-lockup"], ["pin-hogan"], ...
 G = W / "grapple"
 if G.exists():
     data["grapple"] = {}

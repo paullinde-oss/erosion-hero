@@ -28,7 +28,7 @@
   // and the ring (its own layer) on top of it; wrestlers are 44px tall. Ring mat: back edge y=400 x 300..852,
   // front edge y=640 x 200..952; apron bottom y=730. Floor around the ring all the way round (behind it too).
   const WR_TOP=48, WR_Z0=141, WR_Z1=187, WR_WALK=34, WR_DEPTH=24, WR_RUN=76, WR_DZ=7;
-  const wrBounds=z=>{ const t=(z-136.9)/53.3; return [66.7-22.3*t+6, 189.3+22.3*t-6]; };
+  const wrBounds=z=>{ const t=(z-136.9)/53.3; return [72-15.6*t+5, 184+15.6*t-5]; };   // inside the ropes (turnbuckle to turnbuckle)
   // the ring's footprint on the floor: from where its back meets the floor (WR_BK, hidden behind the mat) to the
   // bottom of the front apron (WR_SK). Outside wrestlers with z < WR_BK are behind the ring (it's drawn over them).
   const WR_BK=154, WR_SK=211, WR_OZ0=130, WR_OZ1=238;
@@ -585,7 +585,18 @@
   // behind the ring (drawn before it): outside with z < WR_BK, or the far half of a roll out the back / in from behind
   const wrBehind=o=>o.z<WR_BK && (o.st==='roll' ? (o.rOut ? wrRollU(o)>0.5 : wrRollU(o)<0.5) && Math.min(o.rz0,o.rz1)<WR_Z0-1 : o.out);
   const wrFront=o=>!wrBehind(o) && ((o.out&&o.z>=WR_BK)||(o.st==='roll'&&Math.max(o.rz0,o.rz1)>=200)||((o.st==='climb'||o.st==='perch')&&!o.corner.back)||(o.st==='leap'&&o.t<0.2)||(o.st==='fall'&&o.fy0>8&&o.t<0.2));
-  function wrDrawRope(k){ const r=WR_IMG.ropes[k]; if(imgReady(r.img)) ctx.drawImage(r.img, r.x, WR_TOP+r.y, r.w, r.h); }
+  function wrDrawRope(k){ const r=WR_IMG.ropes[k]; if(r && imgReady(r.img)) ctx.drawImage(r.img, r.x, WR_TOP+r.y, r.w, r.h); }
+  // a side rope runs from the back turnbuckle to the front one, so it's drawn in 1px columns, each at the depth of
+  // that bit of rope, sorted in with the wrestlers (in front of anyone further back, behind anyone nearer)
+  function wrRopeCols(k){
+    const r=WR_IMG.ropes[k]; if(!r || !imgReady(r.img)) return [];
+    const [xb,xf]=k==='left'?[72,56.4]:[184,199.6], n=Math.ceil(r.w), sc=r.img.width/r.w, out=[];
+    for(let i=0;i<n;i++){
+      const x=r.x+i, u=clamp((x+0.5-xb)/(xf-xb),0,1);
+      out.push({z:lerp(136.9,190.2,u), d:()=>ctx.drawImage(r.img, i*sc, 0, sc, r.img.height, x, WR_TOP+r.y, 1, r.h)});
+    }
+    return out;
+  }
   function drawWrestle(){
     const sx=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0, sy=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0;
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,sx*RENDER_SCALE,sy*RENDER_SCALE);
@@ -596,8 +607,9 @@
     // floor -> anyone behind the ring -> the ring (it hides their legs) -> the ring's own contents
     solo.filter(wrBehind).sort((a,b)=>a.z-b.z).forEach(wrDrawWrestler); if(pairBack) wrDrawPair(pair);
     const rg=WR_IMG.ring; if(imgReady(rg.img)) ctx.drawImage(rg.img, rg.x, WR_TOP+rg.y, rg.w, rg.h);
+    wrDrawRope('back');
     for(const d of wr.drops){ ctx.fillStyle=d.c; ctx.beginPath(); ctx.ellipse(d.x, d.z, d.r*1.4, d.r*0.6, 0, 0, Math.PI*2); ctx.fill(); }   // blood on the mat / floor
-    const ins=[...solo.filter(o=>!wrFront(o)&&!wrBehind(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:wrDrawRef}];
+    const ins=[...solo.filter(o=>!wrFront(o)&&!wrBehind(o)).map(o=>({z:o.z+(o.st==='pin'?0.5:0), d:()=>wrDrawWrestler(o)})), {z:wr.ref.z, d:wrDrawRef}, ...wrRopeCols('left'), ...wrRopeCols('right')];
     if(pair&&!pairFront&&!pairBack) ins.push({z:pair.z, d:()=>wrDrawPair(pair)});
     ins.sort((a,b)=>a.z-b.z).forEach(e=>e.d());
     wrDrawRope('front');
