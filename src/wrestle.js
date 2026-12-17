@@ -49,7 +49,7 @@
     P.forEach(p=>{ p.lives=1; p.inv=0; p.out=false; });
     score=0; lives=0;
     hideAll(); state='PLAYING';
-    Snd.play('road');
+    Snd.play('wrestle');
   }
   const wrBan=(t,k,d)=>{ showBanner(t,k,d); banner.y=0.29; };   // callouts sit over the crowd, clear of the action (the floor is in play all round)
   const wrBell=()=>{ [0,180,360].forEach(d=>setTimeout(()=>{ Snd.tone(1568,0.35,{gain:0.06,type:'triangle'}); Snd.tone(2093,0.25,{gain:0.03}); },d)); };
@@ -93,8 +93,14 @@
     wr.t+=dt;
     const [A,B]=wr.w;
     if(wr.phase==='intro'){
-      for(const o of wr.w) wrInput(o);
-      if(wr.t>3.2 || (wr.t>0.9 && wr.w.some(o=>o.prev.wa||o.prev.wb))){ wr.phase='fight'; wr.t=0; showBanner('FIGHT!','good',1); wrBell(); }
+      // splash -> controls -> moves (A to go on) -> both players press A to ready up -> FIGHT!
+      const pg=wr.page||0, ins=wr.w.map(o=>wrInput(o).e);
+      if(pg<3){
+        if(wr.t>(pg?0.35:0.9) && ins.some(e=>e.wa)){ wr.page=pg+1; wr.t=0; wr.ready=[false,false]; Snd.tone(660,0.06,{type:'square',gain:0.05}); }
+      } else {
+        ins.forEach((e,i)=>{ if(e.wa && !wr.ready[i] && wr.t>0.2){ wr.ready[i]=true; Snd.tone(i?880:740,0.1,{type:'square',slide:1200,gain:0.06}); } });
+        if(wr.ready.every(Boolean)){ wr.goT=(wr.goT||0)+dt; if(wr.goT>0.6){ wr.phase='fight'; wr.t=0; showBanner('FIGHT!','good',1); wrBell(); } }
+      }
       return;
     }
     if(wr.phase==='end'){
@@ -641,18 +647,31 @@
       ctx.fillStyle=TAG_COL[wr.w.indexOf(L.by)]; const wpx=Math.round(80*k); if(L.by===wr.w[0]) ctx.fillRect(88,38,wpx,6); else ctx.fillRect(168-wpx,38,wpx,6);
       if(Math.floor(gameTime*8)%2) text('MASH!', 128, 28, {align:'center', color:'#fff'});
     }
-    // intro card
+    // intro: splash, two pages of controls, then ready up
     if(wr.phase==='intro'){
-      ctx.fillStyle='rgba(9,8,6,.74)'; ctx.fillRect(0,WR_TOP,256,192);
-      const lg=WR_IMG.logo, s=Math.min(1,wr.t/0.35);
-      if(imgReady(lg.img)){ const w=lg.w*0.8*(0.6+0.4*s), h=lg.h*0.8*(0.6+0.4*s); ctx.globalAlpha=s; ctx.drawImage(lg.img, 128-w/2, 54, w, h); ctx.globalAlpha=1; }
-      if(wr.t>0.6){
-        text(`${P[0].hero.name}`, 70, 156, {align:'center', color:TAG_COL[0]});
-        text('VS', 128, 156, {align:'center', color:'#fff3c4'});
-        text(`${P[1].hero.name}`, 186, 156, {align:'center', color:TAG_COL[1]});
+      ctx.fillStyle='rgba(9,8,6,.8)'; ctx.fillRect(0,WR_TOP,256,192);
+      const pg=wr.page||0, blink=Math.floor(gameTime*2.5)%2===0, gold='#e8b923', cream='#fff3c4';
+      const names=()=>{ text(P[0].hero.name, 70, 156, {align:'center', color:TAG_COL[0]}); text('VS', 128, 156, {align:'center', color:cream}); text(P[1].hero.name, 186, 156, {align:'center', color:TAG_COL[1]}); };
+      if(pg===0){
+        const lg=WR_IMG.logo, s=Math.min(1,wr.t/0.35);
+        if(imgReady(lg.img)){ const w=lg.w*0.8*(0.6+0.4*s), h=lg.h*0.8*(0.6+0.4*s); ctx.globalAlpha=s; ctx.drawImage(lg.img, 128-w/2, 54, w, h); ctx.globalAlpha=1; }
+        if(wr.t>0.6) names();
+        if(wr.t>0.9 && blink) text('PRESS A', 128, 200, {align:'center', color:cream});
+      } else if(pg<3){
+        const page=pg===1
+          ? ['CONTROLS', ['B = PUNCH','A = KICK','A + B = JUMP KICK','TAP TAP LEFT/RIGHT = RUN','RUNNING + B = CLOTHESLINE','RUNNING + A = DROPKICK','PUSH INTO ROPES = ROLL OUT/IN']]
+          : ['MOVES', ['A UP CLOSE = GRAPPLE','MASH A/B TO WIN THE LOCKUP','NO DIRECTION = BODY SLAM','HOLD TOWARD = SUPLEX','HOLD UP/DOWN = SIGNATURE','A IN A CORNER = CLIMB','A BY A DOWNED FOE = PIN']];
+        text(page[0], 128, 60, {size:16, align:'center', color:cream});
+        page[1].forEach((l,n)=>text(l, 128, 88+n*16, {align:'center', color:n%2?'#fff':gold}));
+        text(`${pg}/2`, 248, 222, {align:'right', color:'#8a7a5a'});
+        if(wr.t>0.35 && blink) text('PRESS A', 128, 214, {align:'center', color:cream});
+      } else {
+        text('GET READY!', 128, 70, {size:16, align:'center', color:cream});
+        names();
+        wr.w.forEach((o,i)=>{ const x=i?186:70, r=wr.ready&&wr.ready[i];
+          if(r) text('READY!', x, 176, {align:'center', color:'#7dff7a'}); else if(blink) text('PRESS A', x, 176, {align:'center', color:gold}); });
+        if(wr.ready&&wr.ready.every(Boolean)) text("IT'S GO TIME!", 128, 204, {align:'center', color:'#ffd23a'});
       }
-      if(wr.t>1){ [['B PUNCH   A KICK   A+B JUMP',172], ['A UP CLOSE = GRAPPLE, MASH!',184], ['HOLD UP/DOWN = SIGNATURE MOVE',196], ['TAP TAP LEFT/RIGHT = RUN',208], ['A IN A CORNER = CLIMB',220], ['A BY A DOWNED WRESTLER = PIN',232]]
-        .forEach(([s,y])=>text(s, 128, y, {align:'center', color:'#e8b923'})); }
     }
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,HUD_H*RENDER_SCALE);
     drawBanner();
