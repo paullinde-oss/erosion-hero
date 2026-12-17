@@ -118,7 +118,7 @@
           o.x+=dx*WR_WALK*dt; o.z+=dz*WR_DEPTH*dt; o.dx=dx; o.dz=dz;
           const mv=dx||dz; if(mv&&o.st==='idle') o.st='walk'; else if(!mv&&o.st==='walk') o.st='idle';
           if(wrEdge(o,h,dx,dz,dt)) break;
-          const corner=!o.out && o.z>WR_Z1-6 && WR_PERCH.find(c=>Math.abs(o.x-c.x)<9);
+          const corner=wrCorner(o);
           if((e.wa&&h.wb)||(e.wb&&h.wa)){ wrStartJump(o); }
           else if(e.wb){ wrSetSt(o,'punch'); }
           else if(e.wa){
@@ -181,7 +181,7 @@
         case 'perch':
           o.x=o.corner.x; o.z=WR_PERCH_Z; o.y=WR_PERCH_Y; o.face=-o.corner.side;
           if(e.wa||e.wb) wrStartLeap(o,opp);
-          else if(h.down||(dx===o.corner.side)||o.t>4){ o.y=0; wrSetSt(o,'idle'); o.x-=o.corner.side*4; }
+          else if(e.down||e[o.corner.side<0?'left':'right']||o.t>5){ o.y=0; wrSetSt(o,'idle'); o.x-=o.corner.side*4; }
           break;
         case 'leap': wrUpdateLeap(o,opp); break;
         case 'roll': {
@@ -219,10 +219,11 @@
   function wrEdge(o,h,dx,dz,dt){   // hold toward the ropes at the edge (or toward the ring from outside) to roll
     let k='', tx=o.x, tz=o.z, out=!o.out;
     if(!o.out){
-      const [a,b]=wrBounds(o.z);
-      if(dz>0 && o.z>=WR_Z1-0.5){ k='front'; tz=WR_SK+4; }
-      else if(dx<0 && o.x<=a+0.5 && o.z<205){ const zz=Math.max(o.z,WR_OZ0); const s=wrSkirt(zz)[0]-9; if(s>=8){ k='left'; tx=s; tz=zz; } }
-      else if(dx>0 && o.x>=b-0.5 && o.z<205){ const zz=Math.max(o.z,WR_OZ0); const s=wrSkirt(zz)[1]+9; if(s<=248){ k='right'; tx=s; tz=zz; } }
+      const [a,b]=wrBounds(o.z), c=wrCorner(o);
+      if(c && dz>0 && Math.sign(dx)===c.side){ k='climb'; }   // hold diagonally into a front corner = climb (never roll out there)
+      else if(dz>0 && !dx && o.z>=WR_Z1-0.5){ k='front'; tz=WR_SK+4; }
+      else if(dx<0 && !dz && o.x<=a+0.5 && o.z<205){ const zz=Math.max(o.z,WR_OZ0); const s=wrSkirt(zz)[0]-9; if(s>=8){ k='left'; tx=s; tz=zz; } }
+      else if(dx>0 && !dz && o.x>=b-0.5 && o.z<205){ const zz=Math.max(o.z,WR_OZ0); const s=wrSkirt(zz)[1]+9; if(s<=248){ k='right'; tx=s; tz=zz; } }
     } else {
       const [sa,sb]=wrSkirt(o.z);
       if(dz<0 && o.z<=WR_SK+0.5 && o.x>sa && o.x<sb){ k='front'; tz=WR_Z1-1; }
@@ -232,11 +233,14 @@
     }
     if(!k || k!==o.edgeK){ o.edgeK=k; o.edge=0; return false; }
     o.edge+=dt; if(o.edge<0.3) return false;
-    o.edge=0; o.edgeK=''; wrStartRoll(o,tx,tz,out); return true;
+    o.edge=0; o.edgeK='';
+    if(k==='climb') wrStartClimb(o,wrCorner(o)); else wrStartRoll(o,tx,tz,out);
+    return true;
   }
   function wrStartRoll(o,tx,tz,out){ wrSetSt(o,'roll'); o.rx0=o.x; o.rz0=o.z; o.rx1=tx; o.rz1=tz; o.rOut=out; o.face=tx>o.x+1?1:tx<o.x-1?-1:o.face; }
   // ---------- jump / corners ----------
   function wrStartJump(o){ wrSetSt(o,'jump'); o.jk=false; Snd.tone(330,0.12,{type:'square',slide:660,gain:0.04}); }
+  const wrCorner=o=>!o.out && o.z>WR_Z1-10 && WR_PERCH.find(c=>Math.abs(o.x-c.x)<13);
   function wrStartClimb(o,c){ wrSetSt(o,'climb'); o.corner=c; o.cx0=o.x; o.cz0=o.z; o.face=c.side; }
   function wrStartLeap(o,opp){
     const elbow=!opp.out && opp.st==='down';
@@ -349,9 +353,10 @@
         else if(t<0.42){ const u=(t-0.15)/0.27; by.fr='idle'; on.fr='thrown-air'; on.x=by.x+f*lerp(16,22,u); on.y=7*Math.sin(Math.PI*u); }
         else if(t<0.85){ if(!m.hits) wrImpact(m,6); on.y=0; on.fr='down'; by.fr='special-1'; by.x=lerp(m.x0, m.x0+f*8, (t-0.42)/0.43); }
         else { by.fr='special-2'; on.fr='pinned';
-          const k=Math.floor((t-0.85)/0.3); if(k>=0 && m.hits-1<=k && m.hits<6){ m.hits++; on.hp=Math.max(0,on.hp-3); on.flash=0.1; shake(1.5,0.12); Snd.tone(160,0.08,{type:'square',gain:0.05}); }
+          const k=Math.floor((t-0.85)/0.28); if(k>=0 && m.hits-1<=k && m.hits<8){ m.hits++; on.hp=Math.max(0,on.hp-4); on.flash=0.12; shake(2.5,0.15);
+            burst(on.x+f*6, on.z-6, 7, ['#fff','#bfe6ff','#ff4fa8'], 45, 0.35); Snd.tone(140+m.hits*25,0.09,{type:'square',gain:0.06}); if(m.hits===4) wrBan('ARRRGH!','bad',0.6); }
         }
-        if(t>2.4 || (t>1.2 && m.mash>=14)) wrEndMove();
+        if(t>3.0 || (t>1.4 && m.mash>=16)){ if(t<=3.0) wrBan('ESCAPED!','info',0.7); wrEndMove(); }
         break;
       }
     }
@@ -544,6 +549,11 @@
     if(wr.pin && wr.pin.by.st==='pin' && wr.pin.on.st==='pinned'){
       const {by,on}=wr.pin, key='pin-'+by.who;
       if(G[key]&&G[key].length) return {key, x:on.x, z:on.z+0.5, face:on.face, w:24, flash:Math.max(A.flash,B.flash)};
+    }
+    const mv=wr.move;
+    if(mv && mv.kind==='leglock' && mv.t>=0.85){
+      const key='leglock-'+mv.by.who;   // victim's head on the left in the art, the hold on the right
+      if(G[key]&&G[key].length) return {key, x:(mv.by.x+mv.on.x)/2, z:mv.by.z+0.5, face:-mv.by.face, w:26, flash:mv.on.flash>0?mv.on.flash:0};
     }
     if(G['grapple-lockup']&&G['grapple-lockup'].length && wrFrame(A)[0]==='lockup' && wrFrame(B)[0]==='lockup'){
       const hog=wr.w.find(o=>o.who==='hogan'), bre=wr.w.find(o=>o.who==='brett');
