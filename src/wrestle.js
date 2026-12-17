@@ -63,8 +63,19 @@
   const wrCanAct=o=>o.st==='idle'||o.st==='walk'||o.st==='run';
   const wrStanding=o=>['idle','walk','run','punch','kick','hit','taunt'].includes(o.st);
   // keep a wrestler on the floor he's on: inside the ropes, or on the floor around the ring
+  // How far to slide a lying figure (or a pin / leg-lock pair) drawn at x so all of it is inside the ropes:
+  // f = its art frame (ox, w relative to x), mirrored when face < 0, scaled by sc.
+  function wrFitShift(f, x, z, face, sc=1){
+    if(!f) return 0;
+    const t=(z-136.9)/53.3, l=72-15.6*t+2, r=184+15.6*t-2;
+    const x0=x+(face<0?-(f.ox+f.w):f.ox)*sc, x1=x+(face<0?-f.ox:f.ox+f.w)*sc;
+    return x0<l ? Math.min(l-x0, r-x1) : x1>r ? Math.max(r-x1, l-x0) : 0;
+  }
+  const WR_LYING={down:'down', pinned:'pinned'};
   function wrClamp(o, px, pz){
-    if(!o.out){ o.z=clamp(o.z,WR_Z0,WR_Z1); const [a,b]=wrBounds(o.z); o.x=clamp(o.x,a,b); return; }
+    if(!o.out){ o.z=clamp(o.z,WR_Z0,WR_Z1); const [a,b]=wrBounds(o.z); o.x=clamp(o.x,a,b);
+      const k=WR_LYING[o.st]; if(k && !wr.pin && WR[o.who][k]) o.x+=wrFitShift(WR[o.who][k][0], o.x, o.z, o.face);   // flat on the mat: all of him inside
+      return; }
     o.z=clamp(o.z,WR_OZ0,WR_OZ1); o.x=clamp(o.x,4,252);
     if(wrOutOK(o.x,o.z)) return;
     if(px!=null && wrOutOK(px,o.z)){ o.x=px; return; }   // slide along the ring
@@ -319,6 +330,8 @@
     wrSetSt(by,'move'); wrSetSt(on,'move'); by.y=on.y=0; on.face=-by.face;
     if(!by.out){ const [a,b]=wrBounds(by.z), room=kind==='suplex'?-18:18; by.x=clamp(by.x, a+Math.max(0,-room*by.face), b-Math.max(0,room*by.face)); }
     on.z=by.z;
+    if(kind==='leglock' && !by.out && WR.grapple && WR.grapple['leglock-'+by.who]){   // the hold's pair sprite sits between them
+      by.x+=wrFitShift(WR.grapple['leglock-'+by.who][0], by.x+by.face*15, by.z, -by.face, 1.1); }
     wr.move={kind, by, on, t:0, x0:by.x, hits:0, mash:0, lift:38};
     if(kind==='legdrop'||kind==='leglock') wrBan(`${by.p.hero.name}'S\n${WR_SIG[by.who].name}`,'good',1.4);
     else wrBan(kind==='suplex'?'SUPLEX!':'BODY SLAM!','info',0.9);
@@ -385,6 +398,12 @@
   function wrPin(o,opp){
     wrSetSt(o,'pin'); wrSetSt(opp,'pinned'); opp.esc=0;
     o.face=-opp.face; o.z=opp.z+0.5; o.x=opp.x+opp.face*2;
+    if(!opp.out){   // the pin (one wide pair sprite, or the two solo ones) slides clear of the ropes
+      const dz=Math.min(0,172-opp.z); opp.z+=dz; o.z+=dz;   // back off the front ropes so they don't slice through it
+      const G=WR.grapple&&WR.grapple['pin-'+o.who], f=G?G[0]:WR[opp.who].pinned&&WR[opp.who].pinned[0];
+      const d=f ? wrFitShift({ox:f.ox-12, w:f.w+12}, opp.x, opp.z, opp.face, G?1.25:1) : 0;   // +room for the ref at his head
+      opp.x+=d; o.x+=d;
+    }
     // any downed wrestler can be pinned: the healthier he is, the fewer presses he needs and the likelier
     // he snaps out of it on his own at two
     const need=opp.hp<=0?999:Math.max(2,Math.round(3+30*Math.pow(1-opp.hp/100,2)));
