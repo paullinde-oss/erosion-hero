@@ -1,5 +1,5 @@
   // =====================================================================
-  //  BMP WRESTLE FEST: a secret 90s-arcade wrestling match. Pick Hogan and Brett in Stakes Only.
+  //  BMP WRESTLE FEST: a secret 90s-arcade wrestling match. Pick Hogan and Brett (2 players: main game or Stakes Only).
   //  B = punch, A = kick (up close: grapple), A+B = jump (B/A in the air = jump kick),
   //  double-tap left/right = run
   //  (B clothesline, A dropkick, bounce off the ropes).
