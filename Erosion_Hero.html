@@ -5811,7 +5811,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
         case 'taunt': if(o.t>0.8) wrSetSt(o,'idle'); break;
         case 'lockup': break;   // driven by wr.lock below
         case 'pin': if(o.t>0.5 && (e.left||e.right||e.up||e.down) && wr.pin){ wrBreakPin(); } break;   // let go
-        case 'pinned': if(e.wa||e.wb) o.esc++; break;
+        case 'pinned': if(e.wa||e.wb){ o.esc++; o.flash=0.06; Snd.tone(300+12*o.esc,0.04,{type:'square',gain:0.035}); } break;   // tap A (or B) to kick out
       }
       if(o.st!=='climb' && o.st!=='perch' && o.st!=='leap' && o.st!=='roll') wrClamp(o,px,pz);
     }
@@ -5991,7 +5991,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     }
     // any downed wrestler can be pinned: the healthier he is, the fewer presses he needs and the likelier
     // he snaps out of it on his own at two
-    const need=opp.hp<=0?999:Math.max(2,Math.round(3+30*Math.pow(1-opp.hp/100,2)));
+    const need=opp.hp<=0?45:Math.max(3,Math.round(3+30*Math.pow(1-opp.hp/100,2)));   // taps of A to kick out (45 = nearly hopeless)
     wr.pin={by:o, on:opp, t:0, n:0, need, wait:0, auto:opp.hp>0 && Math.random()<opp.hp/115};
     wr.ref.at=false;
   }
@@ -6245,6 +6245,12 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(right?bx+bw-fill:bx, 23, fill, 2);
     });
     text('VS', 128, 22, {align:'center', color:'#fff3c4'});
+    if(wr.pin && wr.pin.on.st==='pinned' && wr.phase==='fight'){   // kick-out meter for the pinned wrestler
+      const pn=wr.pin, i=wr.w.indexOf(pn.on), k=clamp(pn.on.esc/pn.need,0,1);
+      ctx.fillStyle='#000'; ctx.fillRect(87,37,82,8); ctx.fillStyle='#3a2f22'; ctx.fillRect(88,38,80,6);
+      ctx.fillStyle=TAG_COL[i]; const wpx=Math.round(80*k); if(i===0) ctx.fillRect(88,38,wpx,6); else ctx.fillRect(168-wpx,38,wpx,6);
+      if(Math.floor(gameTime*8)%2) text(`${i+1}P TAP A!`, 128, 28, {align:'center', color:'#fff'});
+    }
     if(wr.lock){   // mash meter
       const L=wr.lock, k=clamp(0.5+(L.a-L.d)*0.06,0.05,0.95);
       ctx.fillStyle='#000'; ctx.fillRect(87,37,82,8); ctx.fillStyle=TAG_COL[wr.w.indexOf(L.on)]; ctx.fillRect(88,38,80,6);
@@ -6264,7 +6270,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       } else if(pg<3){
         const page=pg===1
           ? ['CONTROLS', ['B = PUNCH','A = KICK','A + B = JUMP KICK','TAP TAP LEFT/RIGHT = RUN','RUNNING + B = CLOTHESLINE','RUNNING + A = DROPKICK','PUSH INTO ROPES = ROLL OUT/IN']]
-          : ['MOVES', ['A UP CLOSE = GRAPPLE','MASH A/B TO WIN THE LOCKUP','NO DIRECTION = BODY SLAM','HOLD TOWARD = SUPLEX','HOLD UP/DOWN = SIGNATURE','A IN A CORNER = CLIMB','A BY A DOWNED FOE = PIN']];
+          : ['MOVES', ['A UP CLOSE = GRAPPLE','MASH A/B TO WIN THE LOCKUP','NO DIRECTION = BODY SLAM','HOLD TOWARD = SUPLEX','HOLD UP/DOWN = SIGNATURE','A IN A CORNER = CLIMB','A BY A DOWNED FOE = PIN','PINNED? TAP A TO KICK OUT!']];
         text(page[0], 128, 60, {size:16, align:'center', color:cream});
         page[1].forEach((l,n)=>text(l, 128, 88+n*16, {align:'center', color:n%2?'#fff':gold}));
         text(`${pg}/2`, 248, 222, {align:'right', color:'#8a7a5a'});
