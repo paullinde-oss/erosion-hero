@@ -5,7 +5,8 @@ Input (art/hq/wrestle/):
   hogan/hogan-<frame>.png, brett/brett-<frame>.png, ref/ref-<frame>.png
       640x448 on flat #FF00FF, facing right, feet on y=424, centred on x=320.
       Only EXACT #FF00FF is keyed (Brett's pink tank is close to magenta).
-  arena/arena-bg.png (1152x864), arena-ropes-{back,left,right,front}.png (on #FF00FF, aligned with bg),
+  arena/arena-floor.png (1152x864, no ring), ring.png (ring on #FF00FF, same canvas), optional ring-ropes.png
+  (ropes + posts only, same position; without it the near ropes are cut out of ring.png),
   arena/title-logo.png.
 The arena is drawn at 256x192 logical (1/4.5). Wrestlers are drawn at half that (1/9: a 400px wrestler is
 44 logical px tall, so the ring has room) and stored at 4x logical (the canvas renders at 4x). Each frame is cropped; ox/oy place the crop relative to the feet
@@ -93,7 +94,36 @@ def jpg(im, q=86):
 
 data = {w: char(w) for w in ("hogan", "brett", "ref")}
 A = W / "arena"
-data["arena"] = jpg(Image.open(A / "arena-bg.png").resize((1024, 768), Image.LANCZOS))
+data["arena"] = jpg(Image.open(A / "arena-floor.png").resize((1024, 768), Image.LANCZOS))   # floor, no ring
+def layer(a, m):   # keyed full-canvas layer -> cropped RGBA at arena scale + its logical position
+    ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    x0 -= x0 % 9; y0 -= y0 % 9
+    im = shrink(a[y0:y1, x0:x1], m[y0:y1, x0:x1], S)
+    return {"src": b64(im, Q), "x": x0 / 4.5, "y": y0 / 4.5, "w": im.width / 4, "h": im.height / 4}
+ra, rm = keyed(A / "ring.png"); data["ring"] = layer(ra, rm)
+def rope_mask(a):
+    """the near ropes + front posts out of a ring image: rope-coloured pixels (not the grey mat) in the
+    front-rope rows, the near half of the side ropes (cut by x along the diagonals) and the front posts"""
+    a = a.astype(int); H, Wd, _ = a.shape; yy, xx = np.mgrid[0:H, 0:Wd]
+    key = (a[..., 0] == 255) & (a[..., 1] == 0) & (a[..., 2] == 255)
+    mx, mn, lum = a.max(2), a.min(2), a.mean(2)
+    keep = ~key & ~(((mx - mn) < 40) & (lum > 85) & (lum < 232))
+    rows = np.zeros(H, bool); rows[492:603] = keep[492:603, 330:345].mean(1) > 0.5
+    front = rows[:, None] & (xx >= 240) & (xx <= 912)
+    posts = (yy >= 495) & (yy <= 748) & (((xx >= 193) & (xx <= 268)) | ((xx >= 884) & (xx <= 965)))
+    side = (yy >= 300) & (yy <= 602) & (((xx >= 318 - 0.36 * (yy - 394) - 24) & (xx <= 318 - 0.36 * (yy - 318) + 24)) |
+                                       ((xx <= 834 + 0.36 * (yy - 394) + 24) & (xx >= 834 + 0.36 * (yy - 318) - 24)))
+    backtb = (yy <= 402) & (((xx >= 280) & (xx <= 352)) | ((xx >= 800) & (xx <= 872)))
+    return keep & (front | side | posts) & ~backtb
+# ring-ropes.png (ropes + posts only, aligned with ring.png) when supplied, else cut from ring.png
+rp = A / "ring-ropes.png"
+if rp.exists():
+    pa, pm = keyed(rp); yy, xx = np.mgrid[0:pm.shape[0], 0:pm.shape[1]]
+    pm &= ~((yy <= 402) & (((xx >= 280) & (xx <= 352)) | ((xx >= 800) & (xx <= 872))))   # not the back corners
+    pm &= (yy >= 402) | (xx < 300) | (xx > 852)                                             # not the back ropes
+else:
+    pa, pm = ra, rope_mask(ra)
+data["ropes"] = {"front": layer(pa, pm)}
 # Combined two-wrestler sprites (640x448, pair centred on x=320, feet on y=424), art/hq/wrestle/grapple/:
 #   grapple-lockup-<n>.png (Hogan on the left), pin-hogan-<n>.png / pin-brett-<n>.png (named for the pinner;
 #   the pinned wrestler's head on the left) -> data["grapple"]["grapple-lockup"], ["pin-hogan"], ...
@@ -104,13 +134,6 @@ if G.exists():
         key, _, n = f.stem.rpartition("-")
         data["grapple"].setdefault(key, []).append((int(n), sprite(f, key="pair")))
     data["grapple"] = {k: [s for _, s in sorted(v, key=lambda t: t[0])] for k, v in data["grapple"].items()}
-data["ropes"] = {}
-for k in ("back", "left", "right", "front"):
-    a, m = keyed(A / f"arena-ropes-{k}.png"); ys, xs = np.where(m)
-    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    x0 -= x0 % 9; y0 -= y0 % 9
-    im = shrink(a[y0:y1, x0:x1], m[y0:y1, x0:x1], S)
-    data["ropes"][k] = {"src": b64(im), "x": x0 / 4.5, "y": y0 / 4.5, "w": im.width / 4, "h": im.height / 4}
 a, m = keyed(A / "title-logo.png"); ys, xs = np.where(m)
 lg = np.dstack([a, m * 255]).astype(np.uint8)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 li = Image.fromarray(lg, "RGBA"); li = li.resize((800, round(800 * li.height / li.width)), Image.LANCZOS)
