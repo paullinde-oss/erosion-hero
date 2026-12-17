@@ -442,7 +442,7 @@
     if(wr.phase==='end'){
       const w=wr.winner, s=r.x<w.x?-1:1; goal=[w.x+s*13, w.out?(w.z<WR_BK?WR_Z0:WR_Z1-1):w.z-1]; look=w.x;
     } else if(wr.pin){
-      const on=wr.pin.on, head=on.x-on.face*22; goal=[head-on.face*9, on.z-2]; fast=true; look=head;
+      const on=wr.pin.on, head=on.x-on.face*(WR_IMG.grapple?.["pin-"+wr.pin.by.who]?28:22); goal=[head-on.face*10, on.z-2]; fast=true; look=head;
     } else if(outW){
       goal=[outW.x, outW.z<WR_BK?WR_Z0:WR_Z1-1]; look=outW.x;
     }
@@ -503,10 +503,10 @@
       default: return K('idle', Math.floor(gameTime*2.2)%2);
     }
   }
-  function wrSprite(art, key, i, x, z, y, face, flash, blood, seed){
+  function wrSprite(art, key, i, x, z, y, face, flash, blood, seed, sc=1){
     const fs=art[key]||art.idle, f=fs[Math.min(i,fs.length-1)]||fs[0]; if(!imgReady(f.img)) return;
     const src=blood>0&&f.hx!=null?wrBloodied(f,blood,seed||0):f.img;
-    ctx.save(); ctx.translate(Math.round(x*2)/2, Math.round((z-y)*2)/2); if(face<0) ctx.scale(-1,1);
+    ctx.save(); ctx.translate(Math.round(x*2)/2, Math.round((z-y)*2)/2); if(face<0) ctx.scale(-1,1); if(sc!==1) ctx.scale(sc,sc);
     ctx.drawImage(src, 0, 0, src.width, src.height, f.ox, f.oy, f.w, f.h);
     if(flash>0){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.55; ctx.drawImage(src, 0, 0, src.width, src.height, f.ox, f.oy, f.w, f.h); }
     ctx.restore();
@@ -555,12 +555,12 @@
     const G=WR_IMG.grapple||{}, [A,B]=wr.w;
     if(wr.pin && wr.pin.by.st==='pin' && wr.pin.on.st==='pinned'){
       const {by,on}=wr.pin, key='pin-'+by.who;
-      if(G[key]&&G[key].length) return {key, x:on.x, z:on.z+0.5, face:on.face, w:24, flash:Math.max(A.flash,B.flash)};
+      if(G[key]&&G[key].length) return {key, x:on.x, z:on.z+0.5, face:on.face, w:30, sc:1.25, flash:Math.max(A.flash,B.flash)};
     }
     const mv=wr.move;
     if(mv && mv.kind==='leglock' && mv.t>=0.85){
       const key='leglock-'+mv.by.who;   // victim's head on the left in the art, the hold on the right
-      if(G[key]&&G[key].length) return {key, x:(mv.by.x+mv.on.x)/2, z:mv.by.z+0.5, face:-mv.by.face, w:26, flash:mv.on.flash>0?mv.on.flash:0};
+      if(G[key]&&G[key].length) return {key, x:(mv.by.x+mv.on.x)/2, z:mv.by.z+0.5, face:-mv.by.face, w:28, sc:1.1, flash:mv.on.flash>0?mv.on.flash:0};
     }
     if(G['grapple-lockup']&&G['grapple-lockup'].length && wrFrame(A)[0]==='lockup' && wrFrame(B)[0]==='lockup'){
       const hog=wr.w.find(o=>o.who==='hogan'), bre=wr.w.find(o=>o.who==='brett');
@@ -571,7 +571,7 @@
   function wrDrawPair(pr){
     wrShadow(pr.x, pr.z, pr.w);
     const fs=WR_IMG.grapple[pr.key], i=Math.floor(gameTime/0.175)%fs.length;
-    wrSprite(WR_IMG.grapple, pr.key, i, pr.x, pr.z, 0, pr.face, pr.flash);
+    wrSprite(WR_IMG.grapple, pr.key, i, pr.x, pr.z, 0, pr.face, pr.flash, 0, 0, pr.sc||1);   // the pin / leg-lock art is drawn a bit smaller than the solo sprites
   }
   function wrDrawRef(){
     const r=wr.ref, art=WR_IMG.ref;
