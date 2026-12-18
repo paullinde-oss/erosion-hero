@@ -184,6 +184,8 @@
   .demo-wrap{ position:relative; width:calc(var(--u)*192); border:calc(var(--u)*2) solid var(--hazard); box-shadow:0 0 0 calc(var(--u)*1) var(--ink), calc(var(--u)*3) calc(var(--u)*3) 0 rgba(0,0,0,.6); line-height:0; }
   .demo-wrap canvas{ position:static; width:100%; height:auto; aspect-ratio:192/108; }
   /* attract demo: takes the whole screen, with a scrolling DEMO marquee along the top and bottom */
+  /* idle title gag: the Inspector chases Daryl, then Sheryl, along the bottom of the splash */
+  .title-chase{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated; z-index:5; }
   .demo-full{ position:absolute; inset:0; z-index:15; display:none; background:#4c7a3a; }
   #titleScreen.demo-on .demo-full{ display:block; }
   #titleScreen.demo-on > :not(.demo-full){ visibility:hidden; }
@@ -608,6 +610,7 @@
     <button class="fs-btn" id="fsBtn">FULL SCREEN</button>
     <div class="fs-hint">For full screen on iPhone: Share &rsaquo; Add to Home Screen</div>
     <div class="title-foot">&copy; BMP SUPPLIES</div>
+    <canvas class="title-chase" id="titleChase" width="256" height="240"></canvas>
     <div class="demo-full" id="demoFull"><canvas id="attractDemo" width="256" height="240"></canvas>
       <div class="demo-bar top"><span>DEMO &#9733; <b>PRESS START</b> &#9733; DEMO &#9733; COVER ALL THE SOIL &#9733; DEMO &#9733; <b>PRESS START</b> &#9733; DEMO &#9733; DODGE THE INSPECTOR &#9733;</span></div>
       <div class="demo-bar bot"><span>DEMO &#9733; <b>PRESS START</b> &#9733; DEMO &#9733; EROSION HERO &#9733; DEMO &#9733; <b>PRESS START</b> &#9733; DEMO &#9733; BMP SUPPLIES &#9733;</span></div>
@@ -2779,7 +2782,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     state='TITLE'; titleSel='play'; renderTitleSel(); codeUnlocked=false; cheatPos=0; csTier=0;
     if(CODE_IDS.includes(HERO.id)) HERO=CREW[0];
     hideAll(); show('titleScreen');
-    attractIdx=0; attractT=0; setAttract(0);
+    attractIdx=0; attractT=0; titleIdleT=0; setAttract(0);
     refreshTitleScores();
     titleQuiet=true; Snd.stop(); applySettings();
   }
@@ -4012,6 +4015,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
           if(opts[i]!==titleSel){ titleSel=opts[i]; renderTitleSel(); sfx.move(); }
         }
         if(pressed.action) titleChoose(titleSel);
+        if(rep.up||rep.left||rep.down||rep.right) titleIdleT=0;   // someone's at the controls: the chase waits
         return;
       case 'PIN':
         updatePin(); break;
@@ -4112,13 +4116,35 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   }
 
   // Attract mode: cycle logo -> top crews -> how to play
-  let attractIdx=0, attractT=0;
+  let attractIdx=0, attractT=0, titleIdleT=0;
+  // Idle title gag along the bottom: after a few quiet seconds Daryl runs left->right with the Inspector
+  // on his heels (no flashlight), then Sheryl runs right->left with him following. Loops while idle.
+  let chaseCtx=null;
+  const CHASE_DELAY=4, CHASE_RUN=5.6, CHASE_GAP=3, CHASE_LOOP=2*(CHASE_RUN+CHASE_GAP);
+  function drawTitleChase(t){
+    const cv=$('titleChase'); if(!cv) return;
+    const c=chaseCtx||(chaseCtx=crispCtx(cv));
+    c.clearRect(0,0,256,240);
+    if(t<CHASE_DELAY) return;
+    const u=(t-CHASE_DELAY)%CHASE_LOOP, leg=u<CHASE_RUN+CHASE_GAP?0:1, k=u-leg*(CHASE_RUN+CHASE_GAP);
+    if(k>CHASE_RUN) return;
+    const hero=crewById(leg?'sheryl':'daryl')||CREW[0], dir=leg?-1:1, q=k/CHASE_RUN;
+    const lead=-24+q*(256+96), GAP=40, FOOT=234;
+    const hx=dir>0?lead:256-lead, ix=hx-dir*GAP;
+    const shadow=x=>{ c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x,FOOT-1,5,2,0,0,Math.PI*2); c.fill(); };
+    const put=(img,x,w,h,bob)=>{ if(!img||!imgReady(img)) return; const y=FOOT-h-bob;
+      if(dir<0){ c.save(); c.scale(-1,1); c.drawImage(img,-(Math.round(x)+w/2),y,w,h); c.restore(); } else c.drawImage(img,Math.round(x)-w/2,y,w,h); };
+    const hs=hero.side.walk, step=Math.floor(t*11);
+    shadow(hx); put(hs[step%hs.length],hx,HERO_W,HERO_H,step%2?1:0);
+    const fs=WALK.inspSide, istep=Math.floor(t*9);
+    shadow(ix); put(fs[istep%fs.length],ix,14,24,istep%2?0.5:0);
+  }
   function setAttract(i){
     document.querySelectorAll('.attract').forEach((el,j)=>el.classList.toggle('on', j===i));
     $('titleScreen').classList.toggle('demo-on', i===1);   // the demo fills the whole screen
   }
   function updateAttract(dt){
-    attractT+=dt;
+    attractT+=dt; if(attractIdx!==1){ titleIdleT+=dt; drawTitleChase(titleIdleT); }   // the full-screen demo hides it: the chase waits
     const dur=[7,12,5.5,5.5][attractIdx];
     if(attractIdx===1) drawAttractDemo(attractT);
     if(attractT>dur){ attractT=0; attractIdx=(attractIdx+1)%4; setAttract(attractIdx); if(attractIdx===2) refreshTitleScores(); }
