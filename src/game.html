@@ -4625,6 +4625,19 @@
     ctx.drawImage(H,0,0,w,H.height,0,TILE+4-hh,w/2,hh);      // top: fence base a few px into the yard
     ctx.drawImage(H,0,0,w,H.height,0,VIEW_H-hh,w/2,hh);       // bottom
   }
+  // the bottom fence again, over the feet of anyone walking along it (it's nearest the camera): only the last few
+  // pixels of each pair of feet go behind the boards, so heroes never disappear into it
+  const FENCE_HIDE=4;
+  function drawFrontFence(feet){
+    const k=siteLook(), H=BORDER_IMG[k+'H']; if(!imgReady(H)) return;
+    const hh=H.height/2, w=Math.min(H.width, VIEW_W*2), top=VIEW_H-hh;
+    for(const [x,by] of feet){
+      if(by<=top) continue;
+      const y0=Math.max(top, by-FENCE_HIDE);
+      ctx.save(); ctx.beginPath(); ctx.rect(x-11, y0, 22, VIEW_H-y0); ctx.clip();
+      ctx.drawImage(H,0,0,w,H.height,0,top,w/2,hh); ctx.restore();
+    }
+  }
   function drawSiltFence(){
     drawSiltFenceCol(7);
     drawSiltFenceCol(VIEW_W-10);
@@ -4907,10 +4920,11 @@
     if(roll16) drawRoll16(ctx, roll16.x, roll16.y, ROLL16_SC, true, gameTime);
     eachInsp(()=>drawSightline());
     // depth sort the characters
-    const items=(coop?P.filter(p=>!p.out):[null]).map(p=>({b:(p?p.o:player).y+(p?p.o:player).h, p}));
-    for(const ins of inspectors) items.push({b:ins.y+6, insp:ins});
+    const items=(coop?P.filter(p=>!p.out):[null]).map(p=>{ const o=p?p.o:player; return {b:o.y+o.h, x:o.x+o.w/2, p}; });
+    for(const ins of inspectors) items.push({b:ins.y+6, x:ins.x, insp:ins});
     items.sort((a,b)=>a.b-b.b);
     for(const it of items){ if(it.insp){ const sv=inspector; inspector=it.insp; drawInspector(); inspector=sv; } else drawHeroP(it.p); }
+    drawFrontFence(items.map(it=>[it.x,it.b]));
     for(const o of heroObjs()) if(o.sayT>0 && o.say) drawSpeech(o.say, o.x+o.w/2, o.y+o.h-HERO_H-3, o.y+o.h+4, '#e4f6ff');
   }
 
