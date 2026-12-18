@@ -2723,7 +2723,7 @@
   }
   // ---------- character select ----------
   // Main crew on the first page; guest stars behind "UNLOCK SECRET HEROES" (operator menu can lock them).
-  const SECRET_IDS=['mike','wayne','oprah','donald','taylor','doug','hogan','tiger','dolly','jim','brett','serena'];
+  const SECRET_IDS=['mike','wayne','oprah','donald','taylor','tom','hogan','tiger','dolly','jim','brett','serena'];
   // Cheat-code heroes: hidden from the Secret Heroes page until UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT is entered
   // there. They lock again when the game returns to the title, so the next player doesn't see them.
   const CODE_IDS=['ralph','chief','rosie'], CHEAT=['up','up','down','down','left','right','left','right'];
@@ -3514,7 +3514,7 @@
     wayne:["TOP SHELF\nROLL!"], rosie:["WE CAN\nROLL IT!"], serena:["GAME, SET,\nROLL!"],
     taylor:["ROLL IT\nOFF!"], hogan:["ROLL ON,\nBROTHER!"], tiger:["HOLE IN\nONE ROLL!"],
     dolly:["WORKIN'\n9 TO 5!"], donald:["TREMENDOUS\nROLL!"], ralph:["I'M GONNA\nROLL IT!"],
-    chief:["ROLL\nOUT!"], brett:["GAME\nTIME!"], doug:["LET'S\nROLL!"]
+    chief:["ROLL\nOUT!"], brett:["GAME\nTIME!"], tom:["LET'S\nROLL!"]
   };
   function heroOf(o){ return coop ? (P.find(p=>p.o===o)||{}).hero : HERO; }
   function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.0; }

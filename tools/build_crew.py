@@ -25,7 +25,7 @@ CREW = [  # id, name, line shown on the select screen
     ("brett", "BRETT", "Excellence on every slope. The best there is at laying blankets."),
     ("serena", "SERENA", "Twenty-three titles. Zero unforced erosion."),
     ("taylor", "TAYLOR", "Shakes off the silt. Never ever getting washed out again."),
-    ("doug", "DOUG", "Hail Mary in a rainstorm? He's done it before."),
+    ("tom", "TOM", "Down 28-3 to the storm? Still covers every slope."),
     ("hogan", "HOGAN", "Cup your ear, brother. Hear that? The slope says thanks."),
     ("tiger", "TIGER", "Sunday red. Fist pump. Every blanket sunk."),
     ("dolly", "DOLLY", "Big hair, bigger heart. Not one slope left bare."),
