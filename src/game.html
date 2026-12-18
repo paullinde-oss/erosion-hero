@@ -297,6 +297,13 @@
   .pad-svg{ width:calc(var(--u)*100); image-rendering:pixelated; }
   .pad-svg .lit{ fill:#ffd23a; }
   .board-mode{ font-size:calc(var(--u)*6); color:var(--muted); margin-top:calc(var(--u)*-3); }
+  /* online board: ALL (the main board) plus one board per difficulty */
+  .lb-tabs{ display:flex; justify-content:center; gap:calc(var(--u)*2); margin:calc(var(--u)*1) 0 calc(var(--u)*-1); }
+  .lb-tabs .btn{ min-width:0; font-size:calc(var(--u)*5); padding:calc(var(--u)*1.5) calc(var(--u)*3); opacity:.6; }
+  .lb-tabs .btn.focus{ opacity:1; background:transparent; color:#fff; border-color:#fff; box-shadow:none; }   /* controller focus: a white frame, no arrow */
+  .lb-tabs .btn.focus::before{ display:none; }
+  .lb-tabs .btn.on, .lb-tabs .btn.on.focus{ opacity:1; color:var(--ink); background:var(--hazard); }
+  .lb-tabs .btn.on.dE{ background:#5ac24a; } .lb-tabs .btn.on.dH{ background:#ff5a3a; }
   .how-panel .howto div{ font-size:calc(var(--u)*6); }
   .site-row{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:calc(var(--u)*2); max-width:calc(var(--u)*130); }
   #adminScreen .site-row .btn.sq{ width:calc(var(--u)*13); padding:calc(var(--u)*2.5) 0; font-size:calc(var(--u)*6); }
@@ -766,6 +773,12 @@
     <div class="panel hazard">
       <h2>TOP CREWS</h2>
       <div class="board-mode" id="boardMode"></div>
+      <div class="lb-tabs hidden" id="boardTabs">
+        <button class="btn on" data-act="boardDiv" data-d="all">ALL</button>
+        <button class="btn dE" data-act="boardDiv" data-d="E">EASY</button>
+        <button class="btn dM" data-act="boardDiv" data-d="M">MEDIUM</button>
+        <button class="btn dH" data-act="boardDiv" data-d="H">HARD</button>
+      </div>
       <div class="prize-line" data-prize></div>
       <ol class="lb" id="boardList"></ol>
       <div class="menu row">
@@ -1880,9 +1893,13 @@
           ...(e.crew2?{crew2:{stringValue:e.crew2}}:{})}})});
       if(!r.ok) throw new Error('firestore add '+r.status);
     },
-    async top(n){
-      const r=await fetch(`${this.base}:runQuery?key=${this.key}`, {method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({structuredQuery:{from:[{collectionId:'scores'}], orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}], limit:n}})});
+    // tag (E/M/H): just that difficulty. Ordering by score within one difficulty needs a composite index in Firebase;
+    // until one exists the query is refused, so fall back to the plain filter (no index needed) and sort here.
+    async top(n, tag){
+      const q={from:[{collectionId:'scores'}], orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}], limit:n};
+      if(tag){ q.where={fieldFilter:{field:{fieldPath:'difficulty'},op:'EQUAL',value:{stringValue:tag}}}; if(this.noIndex){ delete q.orderBy; q.limit=500; } }
+      const r=await fetch(`${this.base}:runQuery?key=${this.key}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({structuredQuery:q})});
+      if(!r.ok && tag && !this.noIndex && (r.status===400 || r.status===412)){ this.noIndex=true; return this.top(n, tag); }
       if(!r.ok) throw new Error('firestore query '+r.status);
       const val=f=>f==null?null:f.integerValue!=null?Number(f.integerValue):f.stringValue!=null?f.stringValue:null;
       return (await r.json()).filter(x=>x.document).map(x=>{ const f=x.document.fields||{};
@@ -1896,11 +1913,12 @@
   };
   const PublicStore={
     local(){ return readJson(BOARD_KEYS.public,[]); },
-    async list(){
-      const mine=this.local();
+    async list(tag){
+      const mine=this.local().filter(e=>!tag || (e.difficulty||'M')===tag);
       if(!Firestore) return mine;
-      let online=readJson(PUBLIC_CACHE_KEY,[]);
-      try{ online=await Firestore.top(100); writeJson(PUBLIC_CACHE_KEY,online); }catch(e){}
+      const ck=PUBLIC_CACHE_KEY+(tag?'_'+tag:'');
+      let online=readJson(ck,[]);
+      try{ online=await Firestore.top(100, tag); writeJson(ck,online); }catch(e){}
       const ids=new Set(online.map(e=>e.id));
       return online.concat(mine.filter(e=>e.pending && !ids.has(e.id)));   // scores still waiting to upload
     },
@@ -1926,7 +1944,7 @@
     async clear(){ writeJson(BOARD_KEYS.public,[]); },
     async remove(entry){
       const dropLocal=()=>{ writeJson(BOARD_KEYS.public, this.local().filter(e=>e.id!==entry.id));
-                            writeJson(PUBLIC_CACHE_KEY, readJson(PUBLIC_CACHE_KEY,[]).filter(e=>e.id!==entry.id)); };
+                            for(const t of ['','_E','_M','_H']) writeJson(PUBLIC_CACHE_KEY+t, readJson(PUBLIC_CACHE_KEY+t,[]).filter(e=>e.id!==entry.id)); };
       if(entry.pending || !entry.doc){ dropLocal(); return; }   // only on this device: no sign-in needed
       const t=await Admin.token();
       if(!t) throw new Error('SIGNIN');
@@ -1943,7 +1961,7 @@
         ((b.curtainAccuracy==null?-1:b.curtainAccuracy)-(a.curtainAccuracy==null?-1:a.curtainAccuracy)) ||
         String(a.date).localeCompare(String(b.date)));
     },
-    async top(n){ return this.sort(await this.store.list()).slice(0,n||10); },
+    async top(n, tag){ return this.sort(await this.store.list(tag)).slice(0,n||10); },   // tag: one difficulty (online board only)
     async rankFor(sc,acc){
       const arr=await this.store.list();
       const a=acc==null?-1:acc;
@@ -3360,14 +3378,28 @@
     boardFromTitle=!!fromTitle;
     $('boardMode').textContent=settings.mode==='show'?'CONFERENCE BOARD':(Firestore?'ONLINE BOARD':'PUBLIC BOARD');
     $('boardAgainBtn').textContent=fromTitle?'PLAY':'PLAY AGAIN';
-    boardRows=await Board.top(20); boardHi=highlightId;
+    const online=settings.mode!=='show';
+    $('boardTabs').classList.toggle('hidden', !online);
+    if(!online) boardDiv='all';
+    renderBoardTabs();
+    boardRows=await Board.top(20, boardDiv==='all'?null:boardDiv); boardHi=highlightId;
     const mine=boardRows.findIndex(r=>r.id!=null && r.id===highlightId);
     boardPage=mine>=10?1:0;                       // a new score ranked 11-20 opens on page 2
     renderBoardPage();
     state='BOARD';
     show('boardScreen');
+    menuFocus=Math.max(0, menuButtons().indexOf($('boardAgainBtn'))); refreshFocus();   // the cursor starts on PLAY, not the tabs
   }
-  let boardRows=[], boardPage=0, boardHi=null;
+  let boardRows=[], boardPage=0, boardHi=null, boardDiv='all';
+  function renderBoardTabs(){ document.querySelectorAll('#boardTabs .btn').forEach(b=>b.classList.toggle('on', b.dataset.d===boardDiv)); }
+  async function setBoardDiv(d){
+    if(d===boardDiv) return;
+    boardDiv=d; renderBoardTabs();
+    $('boardList').innerHTML='<li class="lb-empty" style="display:block;text-align:center">LOADING&hellip;</li>';
+    const rows=await Board.top(20, d==='all'?null:d);
+    if(boardDiv!==d || state!=='BOARD') return;   // switched again while this was loading
+    boardRows=rows; boardPage=0; renderBoardPage(); refreshFocus();
+  }
   function renderBoardPage(){
     const two=boardRows.length>10;
     if(!two) boardPage=0;
@@ -3413,6 +3445,7 @@
       case 'players': setupPlayers(+el.dataset.n); if(settings.mode==='show') openCharSelect(); else openDiff(); break;
       case 'title': goTitle(); break;
       case 'boardPage': boardPage=1-boardPage; renderBoardPage(); sfx.select(); break;
+      case 'boardDiv': setBoardDiv(el.dataset.d); break;
       case 'site': qaMode=true; startGame(parseInt(el.dataset.site,10)); break;
       case 'sound': toggleSound(); break;
       case 'toggle': settings[el.dataset.key]=!settings[el.dataset.key]; saveSettings(); applySettings(); break;
