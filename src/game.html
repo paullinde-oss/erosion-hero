@@ -2746,7 +2746,7 @@
   function csBuildEntries(){
     const cols=CS_COLS_T[csTier], heroes=csHeroes();
     const e=heroes.map((c,i)=>({kind:'hero', c, r:Math.floor(i/cols), col:i%cols, span:1}));
-    if(csTier<2) e.push({kind:csTier===0?'unlock':'unlock2', r:Math.ceil(heroes.length/cols), col:0, span:cols});
+    if(csTier===0) e.push({kind:'unlock', r:Math.ceil(heroes.length/cols), col:0, span:cols});   // one button now: it opens every secret hero, Ralph, Chief and Rosie included
     return e;
   }
   const csNav=()=>csEntries.map((e,i)=>i).filter(i=>csEntries[i].kind!=='empty');
@@ -2810,7 +2810,7 @@
   // grow the grid one tier; the cursor that pressed the button lands on the first new hero
   function csGrow(){
     const first=csHeroes().length;
-    csTier++; if(csTier>=2) codeUnlocked=true;
+    csTier=2; codeUnlocked=true;   // straight to the full grid (no separate SUPER DUPER button any more)
     buildCharGrid(); sfx.cover();
     if(coop){ P.forEach(p=>{ if(p.cs.idx<0 || csEntries[p.cs.idx]?.kind!=='hero' || p.cs.idx>=first) p.cs.idx=first; }); }
     else csIdx=first;
