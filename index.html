@@ -913,7 +913,7 @@
   const FONT='"Press Start 2P", monospace';
 
   const canvas=document.getElementById('game');
-  const ctx=canvas.getContext('2d');
+  let ctx=canvas.getContext('2d');   // let: the attract demo borrows it to draw SITE 1 offscreen
   // Demo canvases (title cards, how-to-play, attract) draw in logical pixels like the game but render at the
   // game's 2x, so sprites keep their full detail instead of being squashed to half size and looking soft.
   function crispCtx(cv){
@@ -4142,6 +4142,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   function setAttract(i){
     document.querySelectorAll('.attract').forEach((el,j)=>el.classList.toggle('on', j===i));
     $('titleScreen').classList.toggle('demo-on', i===1);   // the demo fills the whole screen
+    if(i===1) demoSite=null;   // a fresh SITE 1 layout each time the demo comes round
   }
   function updateAttract(dt){
     attractT+=dt; if(attractIdx!==1){ titleIdleT+=dt; drawTitleChase(titleIdleT); }   // the full-screen demo hides it: the chase waits
@@ -4149,62 +4150,118 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     if(attractIdx===1) drawAttractDemo(attractT);
     if(attractT>dur){ attractT=0; attractIdx=(attractIdx+1)%4; setAttract(attractIdx); if(attractIdx===2) refreshTitleScores(); }
   }
-  // Attract demo: a scripted little run on a lawn. Daryl walks to each eroding patch and blankets it,
-  // the Inspector patrols the bottom with his flashlight cone and a one-liner.
-  let attractCtx=null;
+  // Attract demo: a clean run on SITE 1 (the real Residential Lot: fence, props, pond; no HUD). The site is drawn
+  // once into an offscreen canvas with the game's own tile code, then Daryl walks the lawn (BFS, around props and
+  // water) to blanket each patch while the Inspector walks his real patrol loop with his flashlight.
+  let attractCtx=null, demoSite=null;
+  function buildDemoSite(){
+    const lvl=LEVELS[0];
+    const need=[IMAGES.yardGrass,IMAGES.soil,IMAGES.water,BORDER_IMG.lotH,BORDER_IMG.lotV,...Object.values(PROP_IMG),...(PROP_VAR.birdhouse||[]).map(v=>v.img)];
+    if(need.some(im=>im && !imgReady(im))) return null;   // try again next frame once the art has loaded
+    const sv={grid,props,levelIdx,yardLayout,ctx}, svF=window.__forceLayout;
+    try{
+      window.__forceLayout=null; levelIdx=0;
+      const lay=pickYardLayout(lvl);
+      grid=lay.map.map(r=>r.split(''));
+      placeProps(lay.start, lay.patrol);
+      const route=patrolRoute(lay.patrol);
+      // patches, paired exactly like loadLevel does
+      const pats=[], used=new Set(), key=(c,r)=>c+','+r;
+      const er=(c,r,ch)=>r>=0&&r<ROWS&&c>=0&&c<COLS&&grid[r][c]===ch&&!used.has(key(c,r));
+      for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+        const ch=grid[r][c]; if((ch!=='D'&&ch!=='S')||used.has(key(c,r))) continue;
+        let w=1,h=1; if(er(c,r+1,ch)) h=2; else if(er(c+1,r,ch)) w=2;
+        for(let dy=0;dy<h;dy++) for(let dx=0;dx<w;dx++) used.add(key(c+dx,r+dy));
+        pats.push({col:c,row:r,w,h});
+      }
+      const cv=document.createElement('canvas'); cv.width=VIEW_W*RENDER_SCALE; cv.height=VIEW_H*RENDER_SCALE;
+      const oc=cv.getContext('2d'); oc.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0); oc.imageSmoothingEnabled=false;
+      ctx=oc; drawTiles();
+      const g=grid.map(r=>r.slice());
+      const walk=(c,r)=>r>0&&r<ROWS-1&&c>0&&c<COLS-1&&!isSolid(g[r][c]);
+      // where the hero stands to lay each patch, and which way it unrolls
+      const spots=[];
+      for(const t of pats){
+        const opts=t.h===2?[[t.col,t.row-1,'down'],[t.col,t.row+2,'up'],[t.col-1,t.row,'right'],[t.col+1,t.row,'left']]
+                          :[[t.col-1,t.row,'right'],[t.col+t.w,t.row,'left'],[t.col,t.row-1,'down'],[t.col,t.row+1,'up']];
+        const o=opts.find(([c,r])=>walk(c,r)&&g[r][c]==='.'); if(o) spots.push({t,c:o[0],r:o[1],dir:o[2]});
+      }
+      const bfs=(a,b)=>{ const prev={[a]:null}, q=[a];
+        while(q.length){ const k=q.shift(); if(k===b) break; const [c,r]=k.split(',').map(Number);
+          for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){ const n=(c+dc)+','+(r+dr); if(!(n in prev)&&walk(c+dc,r+dr)&&g[r+dr][c+dc]==='.'){ prev[n]=k; q.push(n); } } }
+        if(!(b in prev)) return null; const out=[]; for(let k=b;k;k=prev[k]) out.unshift(k.split(',').map(Number)); return out; };
+      // visit the patches nearest-first from the start tile; build a timeline of walk / lay steps
+      const steps=[], SPD=46, LAYT=1.3; let at=lay.start.slice(), T=0, left=spots.slice();
+      while(left.length){
+        left.sort((p,q)=>Math.hypot(p.c-at[0],p.r-at[1])-Math.hypot(q.c-at[0],q.r-at[1]));
+        const sp=left.shift(), path=bfs(at.join(','), sp.c+','+sp.r); if(!path) continue;
+        const pts=path.map(([c,r])=>[c*TILE+8,r*TILE+12]); let len=0; for(let i=1;i<pts.length;i++) len+=Math.abs(pts[i][0]-pts[i-1][0])+Math.abs(pts[i][1]-pts[i-1][1]);
+        steps.push({k:'walk',t0:T,t1:T+=len/SPD+0.05,pts,len}); steps.push({k:'lay',t0:T,t1:T+=LAYT,sp}); T+=0.35; at=[sp.c,sp.r];
+      }
+      let rl=0; const rp=route.map(p=>[p.x,p.y]); for(let i=0;i<rp.length;i++){ const n=rp[(i+1)%rp.length]; rl+=Math.abs(n[0]-rp[i][0])+Math.abs(n[1]-rp[i][1]); }
+      return {cv, pats, steps, T:T+1.2, route:rp, routeLen:rl, start:[lay.start[0]*TILE+8, lay.start[1]*TILE+12]};
+    } finally{ grid=sv.grid; props=sv.props; levelIdx=sv.levelIdx; yardLayout=sv.yardLayout; ctx=sv.ctx; window.__forceLayout=svF; }
+  }
   function drawAttractDemo(t){
     const cv=$('attractDemo'); if(!cv) return;
     const c=attractCtx||(attractCtx=crispCtx(cv));
-    const W=256, H=240, hero=CREW[0];   // full screen (the marquee bars cover the top and bottom 14 px)
-    if(imgReady(IMAGES.yardGrass)){ if(!c._grass){ c._grass=c.createPattern(IMAGES.yardGrass,'repeat'); c._grass.setTransform(new DOMMatrix([0.5,0,0,0.5,0,0])); } c.fillStyle=c._grass; }
-    else c.fillStyle='#4c7a3a';
-    c.fillRect(0,0,W,H);
-    const P=[[40,58],[176,42],[118,110],[34,160],[182,150]], SEG=3.4, LAYT=1.3;
-    const cyc=t%(P.length*SEG), cur=Math.floor(cyc/SEG), u=cyc-cur*SEG;
-    // patches: eroding until covered this loop
-    P.forEach(([x,y],i)=>{
-      const done=i<cur || (i===cur && u>=SEG-0.5);
-      const prog=i===cur && u>SEG-0.5-LAYT ? Math.min(1,(u-(SEG-0.5-LAYT))/LAYT) : (done?1:0);
-      for(let k=0;k<2;k++) if(imgReady(IMAGES.eroding)) eroTile(c,x+k*16,y);
-      if(prog>0 && imgReady(IMAGES.blanket)){ c.save(); c.beginPath(); c.rect(x,y,32*prog,16); c.clip(); blanketTo(c,x,y,32,16); c.restore(); }
-      if(!done && prog===0){ c.strokeStyle=`rgba(226,104,68,${0.45+0.4*(0.5+0.5*Math.sin(t*7))})`; c.lineWidth=1; c.strokeRect(x+0.5,y+0.5,31,15); }
+    const W=256, H=240, OY=(H-VIEW_H)/2, hero=CREW[0];   // full screen (the marquee bars cover the top and bottom 14 px)
+    c.fillStyle='#0d0b08'; c.fillRect(0,0,W,H);
+    if(!demoSite) demoSite=buildDemoSite();
+    const D=demoSite; if(!D){ c.fillStyle='#4c7a3a'; c.fillRect(0,OY,W,VIEW_H); return; }
+    c.drawImage(D.cv,0,OY,VIEW_W,VIEW_H);
+    c.save(); c.translate(0,OY);
+    const u=t%D.T, cur=D.steps.find(s=>u>=s.t0&&u<s.t1);
+    // patches: the next couple erode (pulsing), laid ones are blanketed, the rest wait as bare soil
+    const lays=D.steps.filter(s=>s.k==='lay'), done=lays.filter(s=>u>=s.t1).length;
+    lays.forEach((s,i)=>{
+      const {t:p}=s.sp, x=p.col*TILE, y=p.row*TILE, w=p.w*TILE, h=p.h*TILE;
+      if(u>=s.t1){ blanketTo(c,x,y,w,h); return; }
+      if(i>done+1) return;
+      for(let dy=0;dy<p.h;dy++) for(let dx=0;dx<p.w;dx++) eroTile(c,x+dx*TILE,y+dy*TILE);
+      if(!(u>=s.t0)){ c.strokeStyle=`rgba(255,150,40,${0.45+0.4*(0.5+0.5*Math.sin(t*5))})`; c.lineWidth=1; c.strokeRect(x+0.5,y+0.5,w-1,h-1); }
     });
-    // Inspector: patrols left-right along the bottom
-    const ix=24+((Math.sin(t*0.55)+1)/2)*208, iy=H-22, dirR=Math.cos(t*0.55)>0;
-    c.fillStyle='rgba(255,220,80,.18)'; c.beginPath(); c.moveTo(ix,iy-12); c.lineTo(ix+(dirR?46:-46),iy-34); c.lineTo(ix+(dirR?46:-46),iy+4); c.fill();
-    const f=WALK.inspSide[Math.floor(t*8)%WALK.inspSide.length];
-    if(f){ if(!dirR){ c.save(); c.scale(-1,1); c.drawImage(f,-(ix+7),iy-24,14,24); c.restore(); } else c.drawImage(f,ix-7,iy-24,14,24); }
-    // hero: walk from the previous patch to the left edge of this one, then lay rightward
-    const [tx,ty]=P[cur], [fx,fy]=P[(cur+P.length-1)%P.length];
-    const from=[fx+36,fy+16], to=[tx+2,ty+16];
-    const walkT=SEG-0.5-LAYT, q=Math.min(1,u/walkT);
-    if(u<walkT){
-      const hx=from[0]+(to[0]-from[0])*q, hy=from[1]+(to[1]-from[1])*q, left=to[0]<from[0];
-      const set=Math.abs(to[0]-from[0])>Math.abs(to[1]-from[1])?hero.side:(to[1]>from[1]?hero.down:hero.up);
-      const img=set.walk[Math.floor(t*8)%set.walk.length];
-      c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(hx,hy-1,5,2,0,0,Math.PI*2); c.fill();
-      if(left&&set===hero.side){ c.save(); c.scale(-1,1); c.drawImage(img,-(hx+HERO_W/2),hy-HERO_H,HERO_W,HERO_H); c.restore(); } else c.drawImage(img,hx-HERO_W/2,hy-HERO_H,HERO_W,HERO_H);
-    } else if(u<SEG-0.5){
-      const d=hero.lay.right, prog=(u-walkT)/LAYT;
-      c.drawImage(d.img, tx+Math.round(32*prog)+4-d.w, ty+16-d.h, d.w, d.h);
+    const items=[];
+    // hero
+    let hx=D.start[0], hy=D.start[1], face='down', moving=false, layDraw=null;
+    if(cur&&cur.k==='walk'){
+      let d=Math.min(cur.len,(u-cur.t0)*46); moving=true;
+      for(let i=1;i<cur.pts.length;i++){ const [ax,ay]=cur.pts[i-1],[bx,by]=cur.pts[i], L=Math.abs(bx-ax)+Math.abs(by-ay);
+        if(d<=L||i===cur.pts.length-1){ const q=L?Math.min(1,d/L):1; hx=ax+(bx-ax)*q; hy=ay+(by-ay)*q; face=bx>ax?'right':bx<ax?'left':by>ay?'down':'up'; break; } d-=L; }
     } else {
-      c.drawImage(hero.down.idle, tx+30-HERO_W/2, ty+16-HERO_H, HERO_W, HERO_H);
-      c.font='8px '+FONT; c.textAlign='center'; c.textBaseline='alphabetic';
-      c.fillStyle='#0d0b08'; c.fillText('+50',tx+17,ty-3-(u-(SEG-0.5))*14); c.fillStyle='#ffd84a'; c.fillText('+50',tx+16,ty-4-(u-(SEG-0.5))*14);
+      const last=[...lays].reverse().find(s=>u>=s.t0);
+      if(last){ hx=last.sp.c*TILE+8; hy=last.sp.r*TILE+12; face=last.sp.dir; }
+      if(cur&&cur.k==='lay') layDraw=cur;
     }
-    // the Inspector chimes in now and then
-    const lines=INSP_LINES.idle, li=Math.floor(t/4)%lines.length;
-    if((t%4)<2.2){
-      c.font='7px '+FONT; c.textBaseline='middle'; c.textAlign='left';
-      const say=lines[li], tw=Math.ceil(c.measureText(say).width), w=tw+8, h=13;
-      const bx=Math.max(2,Math.min(W-2-w,Math.round(ix-w/2))), by=iy-44;
-      c.fillStyle='#0d0b08'; c.fillRect(bx-1,by-1,w+2,h+2); c.fillStyle='#fff3c4'; c.fillRect(bx,by,w,h);
-      const tx2=Math.max(bx+3,Math.min(bx+w-5,Math.round(ix))); c.fillStyle='#0d0b08'; c.fillRect(tx2-1,by+h+1,4,2); c.fillStyle='#fff3c4'; c.fillRect(tx2,by+h,2,2);
-      c.fillStyle='#0d0b08'; c.fillText(say,bx+4,by+7);
+    if(layDraw){
+      const {t:p,dir}=layDraw.sp, x=p.col*TILE, y=p.row*TILE, w=p.w*TILE, h=p.h*TILE, pr=Math.max(0.04,(u-layDraw.t0)/(layDraw.t1-layDraw.t0)), pose=hero.lay[dir]||hero.lay.down;
+      let px,py;
+      c.save(); c.beginPath();
+      if(dir==='down'){ const L=h*pr; c.rect(x,y,w,L); px=x+w/2-pose.w/2; py=y+L+4-pose.h; }
+      else if(dir==='up'){ const L=h*pr; c.rect(x,y+h-L,w,L); px=x+w/2-pose.w/2; py=y+h-L-3; }
+      else if(dir==='left'){ const L=w*pr; c.rect(x+w-L,y,L,h); px=x+w-L-4; py=y+h+1-pose.h; }
+      else { const L=w*pr; c.rect(x,y,L,h); px=x+L+4-pose.w; py=y+h+1-pose.h; }
+      c.clip(); blanketTo(c,x,y,w,h); c.restore();
+      items.push({b:py+pose.h, f:()=>{ c.fillStyle='rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(px+pose.w/2,py+pose.h-1,pose.w*0.4,2,0,0,Math.PI*2); c.fill(); c.drawImage(pose.img,Math.round(px),Math.round(py),pose.w,pose.h); }});
+    } else {
+      const set=face==='up'?hero.up:face==='down'?hero.down:hero.side, img=moving?set.walk[Math.floor(t*8)%set.walk.length]:set.idle;
+      items.push({b:hy, f:()=>{ c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(hx,hy-1,5,2.2,0,0,Math.PI*2); c.fill();
+        if(face==='left'){ c.save(); c.scale(-1,1); c.drawImage(img,-(Math.round(hx-HERO_W/2)+HERO_W),hy-HERO_H,HERO_W,HERO_H); c.restore(); } else c.drawImage(img,Math.round(hx-HERO_W/2),hy-HERO_H,HERO_W,HERO_H); }});
     }
+    // Inspector: his real patrol loop, flashlight pointing the way he walks
+    let d=(t*30)%D.routeLen, ix=D.route[0][0], iy=D.route[0][1], dx=0, dy=1;
+    for(let i=0;i<D.route.length;i++){ const [ax,ay]=D.route[i],[bx,by]=D.route[(i+1)%D.route.length], L=Math.abs(bx-ax)+Math.abs(by-ay);
+      if(d<=L){ const q=L?d/L:0; ix=ax+(bx-ax)*q; iy=ay+(by-ay)*q; dx=Math.sign(bx-ax); dy=Math.sign(by-ay); break; } d-=L; }
+    const base=Math.atan2(dy,dx), gr=c.createRadialGradient(ix,iy,4,ix,iy,INSPECTOR_RANGE);
+    gr.addColorStop(0,'rgba(255,220,80,.34)'); gr.addColorStop(1,'rgba(255,220,80,.05)');
+    c.fillStyle=gr; c.beginPath(); c.moveTo(ix,iy); c.arc(ix,iy,INSPECTOR_RANGE,base-INSPECTOR_HALF_ANGLE,base+INSPECTOR_HALF_ANGLE); c.closePath(); c.fill();
+    const ik=dy<0&&!dx?'inspUp':dy>0&&!dx?'inspDown':'inspSide', fr=WALK[ik], f=fr&&fr[Math.floor(t*8)%fr.length];
+    items.push({b:iy+6, f:()=>{ if(!f) return; c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(ix,iy+5,5,2,0,0,Math.PI*2); c.fill();
+      if(ik==='inspSide'&&dx<0){ c.save(); c.scale(-1,1); c.drawImage(f,-(Math.round(ix)+7),Math.round(iy)-18,14,24); c.restore(); } else c.drawImage(f,Math.round(ix)-7,Math.round(iy)-18,14,24); }});
+    items.sort((a,b)=>a.b-b.b).forEach(it=>it.f());
+    c.restore();
     // rain
-    c.fillStyle='rgba(180,210,255,.35)'; for(let i=0;i<90;i++){ const rx=(i*53+t*30)%W, ry=(i*37+t*140)%H; c.fillRect(rx,ry,1,3); }
-    c.textAlign='left'; c.textBaseline='alphabetic';
+    c.fillStyle='rgba(180,210,255,.3)'; for(let i=0;i<90;i++){ const rx=(i*53+t*30)%W, ry=(i*37+t*140)%H; c.fillRect(rx,ry,1,3); }
   }
 
   // =====================================================================
