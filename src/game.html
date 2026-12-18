@@ -953,9 +953,50 @@
     const h={id:c.id, name:c.name, line:c.line, portrait:c.portrait, face:c.face, ending:c.ending, lay:{}};
     ['down','up','side'].forEach(k=>{ h[k]={idle:mkImg(c[k].idle), walk:c[k].walk.map(mkImg)}; });
     Object.keys(c.lay).forEach(k=>{ const d=c.lay[k]; h.lay[k]={img:mkImg(d.src), w:d.w, h:d.h}; });
+    h.roll=c.roll||null;   // side laying poses: where the end of the roll sits (cx, cy, r in logical px)
     return h;
   });
   const crewById=id=>CREW.find(c=>c.id===id);
+  // Side laying: the end of the blanket roll is redrawn in code (a straw disc with a spiral) so it visibly spins as it
+  // rolls and gets a little smaller as the blanket pays out. Each pose is split once into the body (the roll's end
+  // face erased) and the front (hands etc. that sit over the roll end, drawn back on top of the new disc).
+  const ROLL_SHRINK=0.12;
+  function rollSplit(pose, circ){
+    if(pose._rs) return pose._rs;
+    const im=pose.img; if(!imgReady(im)) return null;
+    const W=im.naturalWidth, H=im.naturalHeight, k=W/pose.w;
+    const mk=()=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; return c; };
+    const b=mk(), f=mk(), bx=b.getContext('2d'), fx=f.getContext('2d');
+    bx.drawImage(im,0,0); const d=bx.getImageData(0,0,W,H), fd=fx.createImageData(W,H), D=d.data;
+    const cx=circ[0]*k, cy=circ[1]*k, r=circ[2]*k+1.6;
+    for(let y=Math.max(0,Math.floor(cy-r)); y<Math.min(H,Math.ceil(cy+r)); y++) for(let x=Math.max(0,Math.floor(cx-r)); x<Math.min(W,Math.ceil(cx+r)); x++){
+      if((x+0.5-cx)**2+(y+0.5-cy)**2>r*r) continue;
+      const i=(y*W+x)*4; if(!D[i+3]) continue;
+      const R=D[i]/255, G=D[i+1]/255, B=D[i+2]/255, mx=Math.max(R,G,B), mn=Math.min(R,G,B), dd=Math.max(mx-mn,1e-6), sat=(mx-mn)/Math.max(mx,1e-6);
+      const h=60*(mx===R?((G-B)/dd+6)%6:mx===G?(B-R)/dd+2:(R-G)/dd+4);
+      if((h>12&&h<56&&sat>0.2)||mx<0.34) D[i+3]=0;   // straw, its brown rings, the dark outline: part of the roll end
+      else fd.data.set(D.subarray(i,i+4),i);           // anything else (a hand) stays in front
+    }
+    bx.putImageData(d,0,0); fx.putImageData(fd,0,0);
+    return (pose._rs={body:b, front:f});
+  }
+  // draw a laying pose; p = how far the blanket is laid (0..1), dist = how far the roll has travelled (logical px)
+  function drawLayPose(c, hero, key, px, py, p, dist){
+    const pose=hero.lay[key]||hero.lay.down, circ=(key==='right'||key==='left')&&hero.roll&&hero.roll[key];
+    const rs=circ?rollSplit(pose,circ):null;
+    if(!rs){ c.drawImage(pose.img,px,py,pose.w,pose.h); return; }
+    c.drawImage(rs.body,px,py,pose.w,pose.h);
+    const sg=key==='right'?1:-1, r0=circ[2], r=r0*(1-ROLL_SHRINK*clamp(p,0,1));
+    const cx=px+circ[0], cy=py+circ[1]+(r0-r), lw=0.25;   // shrinks toward the ground
+    c.fillStyle='#281808'; c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.fill();
+    c.fillStyle='#d6a04a'; c.beginPath(); c.arc(cx,cy,r-lw,0,Math.PI*2); c.fill();
+    c.fillStyle='#e8ba62'; c.beginPath(); c.arc(cx,cy,(r-lw)*0.72,0,Math.PI*2); c.fill();
+    c.strokeStyle='#78481a'; c.lineWidth=0.22; c.beginPath();
+    const a0=sg*(dist||0)/r0;   // rolling without slipping: turns by distance / radius (clockwise going right)
+    for(let i=0;i<=48;i++){ const t=i/48, th=a0+sg*t*2.6*Math.PI*2, rr=(r-lw)*0.95*t; const x=cx+rr*Math.cos(th), y=cy+rr*Math.sin(th); i?c.lineTo(x,y):c.moveTo(x,y); }
+    c.stroke();
+    c.drawImage(rs.front,px,py,pose.w,pose.h);
+  }
   let HERO=CREW[0];
   const HERO_W=14, HERO_H=24;
   // Upgraded ground tiles; GROUND_SCALE maps texture pixels to world pixels
@@ -2687,7 +2728,7 @@
     const walk=(x,left)=>{ const fr=HERO.side.walk[Math.floor(ph*8)%HERO.side.walk.length];
       c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x+7,py+15,5,2,0,0,Math.PI*2); c.fill();
       if(left){ c.save(); c.scale(-1,1); c.drawImage(fr,-(x+HERO_W),py-10,HERO_W,HERO_H); c.restore(); } else c.drawImage(fr,x,py-10,HERO_W,HERO_H); };
-    const layAt=(x,p)=>{ const d=HERO.lay.right; c.drawImage(d.img, x+Math.round(32*p)+4-d.w, py+16-d.h, d.w, d.h); };
+    const layAt=(x,p)=>{ const d=HERO.lay.right; drawLayPose(c, HERO, 'right', x+Math.round(32*p)+4-d.w, py+16-d.h, p, 32*p); };
     if(ph<1.8){ walk(2+(ph/1.8)*(U-16),false); dir='right'; }
     else if(ph<3.2){ layAt(U,pU); act=true; }
     else if(ph<4.6){ walk(U+18-((ph-3.2)/1.4)*(U+18-(V-14)),true); dir='left'; }
@@ -3089,7 +3130,7 @@
         const q=k/0.45, hx=q<0.6?10+q/0.6*46:56+(q-0.6)/0.4*(px-60), hy=q<0.6?24:24+(q-0.6)/0.4*(py+16-24);
         hero(hx, hy, q<0.6?'right':'down', true);
       } else if(k<0.45) hero(14+(k/0.45)*(px-18), py+16, 'right', true);
-      else if(k<0.85){ const d=HERO.lay.right; c.drawImage(d.img, px+Math.round(32*p)+4-d.w, py+16-d.h, d.w, d.h); holdAt=[px-22,py+8]; }   // behind the roll, on the fresh blanket
+      else if(k<0.85){ const d=HERO.lay.right; drawLayPose(c, HERO, 'right', px+Math.round(32*p)+4-d.w, py+16-d.h, p, 32*p); holdAt=[px-22,py+8]; }   // behind the roll, on the fresh blanket
       else hero(px-6, py+16, 'down', false);
     } else if(kind==='slope'){
       grass();
@@ -4170,14 +4211,14 @@
     }
     if(layDraw){
       const {t:p,dir}=layDraw.sp, x=p.col*TILE, y=p.row*TILE, w=p.w*TILE, h=p.h*TILE, pr=Math.max(0.04,(u-layDraw.t0)/(layDraw.t1-layDraw.t0)), pose=hero.lay[dir]||hero.lay.down;
-      let px,py;
+      let px,py,L=0;
       c.save(); c.beginPath();
-      if(dir==='down'){ const L=h*pr; c.rect(x,y,w,L); px=x+w/2-pose.w/2; py=y+L+4-pose.h; }
-      else if(dir==='up'){ const L=h*pr; c.rect(x,y+h-L,w,L); px=x+w/2-pose.w/2; py=y+h-L-3; }
-      else if(dir==='left'){ const L=w*pr; c.rect(x+w-L,y,L,h); px=x+w-L-4; py=y+h+1-pose.h; }
-      else { const L=w*pr; c.rect(x,y,L,h); px=x+L+4-pose.w; py=y+h+1-pose.h; }
+      if(dir==='down'){ L=h*pr; c.rect(x,y,w,L); px=x+w/2-pose.w/2; py=y+L+4-pose.h; }
+      else if(dir==='up'){ L=h*pr; c.rect(x,y+h-L,w,L); px=x+w/2-pose.w/2; py=y+h-L-3; }
+      else if(dir==='left'){ L=w*pr; c.rect(x+w-L,y,L,h); px=x+w-L-4; py=y+h+1-pose.h; }
+      else { L=w*pr; c.rect(x,y,L,h); px=x+L+4-pose.w; py=y+h+1-pose.h; }
       c.clip(); blanketTo(c,x,y,w,h); c.restore();
-      items.push({b:py+pose.h, f:()=>{ c.fillStyle='rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(px+pose.w/2,py+pose.h-1,pose.w*0.4,2,0,0,Math.PI*2); c.fill(); c.drawImage(pose.img,Math.round(px),Math.round(py),pose.w,pose.h); }});
+      items.push({b:py+pose.h, f:()=>{ c.fillStyle='rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(px+pose.w/2,py+pose.h-1,pose.w*0.4,2,0,0,Math.PI*2); c.fill(); drawLayPose(c, hero, hero.lay[dir]?dir:'down', Math.round(px), Math.round(py), pr, L); }});
     } else {
       const set=face==='up'?hero.up:face==='down'?hero.down:hero.side, img=moving?set.walk[Math.floor(t*8)%set.walk.length]:set.idle;
       items.push({b:hy, f:()=>{ c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(hx,hy-1,5,2.2,0,0,Math.PI*2); c.fill();
@@ -4743,27 +4784,27 @@
       const W=(m?Math.max(t.col+t.w,m.col+m.w):t.col+t.w)*TILE-x, H=(m?Math.max(t.row+t.h,m.row+m.h):t.row+t.h)*TILE-y;
       let pose=HERO.lay[player.layDir]||HERO.lay.down;
       const snap=v=>Math.round(v*2)/2;
-      let px, py;
+      let px, py, L=0;
       // the blanket starts at the edge the hero came in from and unrolls in the direction they face, the hero
       // walking behind the roll on the fresh blanket. Slopes always go from the top edge downhill.
       const dir=player.layDir==='slope'?'down':player.layDir;
       if(player.layDir==='slope') pose=HERO.lay.down||pose;
       if(dir==='down'){                  // from the top edge, growing down; hero above the leading edge
-        const L=H*p; drawBlanketRect(x,y,W,L);
+        L=H*p; drawBlanketRect(x,y,W,L);
         px=x+W/2-pose.w/2; py=y+L+4-pose.h;
       } else if(dir==='up'){             // from the bottom edge, growing up; hero below the leading edge
-        const L=H*p; drawBlanketRect(x,y+H-L,W,L);
+        L=H*p; drawBlanketRect(x,y+H-L,W,L);
         px=x+W/2-pose.w/2; py=y+H-L-3;
       } else if(dir==='left'){           // from the right edge, growing left; hero right of the leading edge
-        const L=W*p; drawBlanketRect(x+W-L,y,L,H);
+        L=W*p; drawBlanketRect(x+W-L,y,L,H);
         px=x+W-L-4; py=y+H+1-pose.h;
       } else {                           // from the left edge, growing right; hero left of the leading edge
-        const L=W*p; drawBlanketRect(x,y,L,H);
+        L=W*p; drawBlanketRect(x,y,L,H);
         px=x+L+4-pose.w; py=y+H+1-pose.h;
       }
       ctx.fillStyle='rgba(0,0,0,0.28)';
       ctx.beginPath(); ctx.ellipse(px+pose.w/2, py+pose.h-1, pose.w*0.4, 2, 0, 0, Math.PI*2); ctx.fill();
-      ctx.drawImage(pose.img, snap(px), snap(py), pose.w, pose.h);
+      drawLayPose(ctx, HERO, HERO.lay[dir]?dir:'down', snap(px), snap(py), p, L);
       drawPTag(px+pose.w/2, py);
     }
     });
@@ -5677,7 +5718,7 @@
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
   };

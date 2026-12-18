@@ -47,6 +47,18 @@ def ending_uri(cid):
         b = io.BytesIO(); im.save(b, "JPEG", quality=84); return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
     f = next(f for f in (root / "art" / "canva" / f"ending_{cid}_raw.png", root / "art" / "canva" / "ending_generic_raw.png") if f.exists())
     return uri(Image.open(f).convert("RGB"))
+# Side laying poses: where the end of the blanket roll sits, so the game can redraw it spinning and shrinking.
+# Found from the right edge of the pose (the roll is the frontmost thing, sitting on the ground); a few heroes
+# whose hands or a held roll fool that get a measured circle (cx, cy, r in 4x frame px, right-facing).
+ROLL_OVR = {"donald": (66, 60, 8.5), "taylor": (57, 66, 8), "chief": (73.5, 55.5, 10), "wayne": (67, 64, 8)}
+def roll_circle(im, cid):
+    if cid in ROLL_OVR: return ROLL_OVR[cid]
+    A = [[im.getpixel((x, y))[3] > 128 for x in range(im.width)] for y in range(im.height)]
+    rows = [y for y in range(im.height) if any(A[y])]; bottom = rows[-1]
+    prof = {y: max(x for x in range(im.width) if A[y][x]) for y in rows}
+    lo = int(bottom - im.height * 0.45); seg = [y for y in rows if y >= lo]; mx = max(prof[y] for y in seg)
+    cand = [y for y in seg if prof[y] >= mx - 0.5]; cy = (min(cand) + max(cand)) / 2; r = bottom + 0.5 - cy
+    return (mx + 0.5 - r, cy, r)
 PINK_OUTFITS = {"taylor"}
 GREEN_SCREEN = {"brett", "serena"}   # drawn on a green background (pink/red outfits): key out the green instead of magenta
 def key_out(img, strict=False, green=False):
@@ -92,6 +104,8 @@ for cid, name, line in CREW:
     else:
         portrait = uri(sq.resize((128, 128), Image.LANCZOS))
         face = uri(sq.crop(tuple(side * f for f in fb)).resize((48, 48), Image.LANCZOS))
+    rr = roll_circle(lay[2].convert("RGBA"), cid); rl = roll_circle(ImageOps.mirror(lay[3].convert("RGBA")), cid)
+    rolls = {"right": [round(v / lk, 3) for v in rr], "left": [round((lay[3].width - rl[0]) / lk, 3), round(rl[1] / lk, 3), round(rl[2] / lk, 3)]}
     out.append({
         "id": cid, "name": name, "line": line,
         "portrait": portrait, "face": face,
@@ -103,6 +117,7 @@ for cid, name, line in CREW:
         "up": {"idle": uri(w[3]), "walk": [uri(w[3]), uri(w[4]), uri(w[3]), uri(ImageOps.mirror(w[4]))]},
         "side": {"idle": uri(w[5]), "walk": [uri(w[6]), uri(w[5]), uri(w[7]), uri(w[5])]},
         "lay": {k: {"src": uri(im), "w": im.width / lk, "h": im.height / lk} for k, im in zip(["down", "up", "right", "left"], lay)},
+        "roll": rolls,
     })
 (root / "src" / "hero_sprites.js").write_text("// Playable crew (Canva art), packed by tools/build_crew.py\nconst CREW_SRC = " + json.dumps(out) + ";\nconst HERO_SRC = CREW_SRC[0];\n")
 print("crew:", ", ".join(c[1] for c in CREW))
