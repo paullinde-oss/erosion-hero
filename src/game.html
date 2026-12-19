@@ -518,12 +518,12 @@
   @media (orientation: landscape){
     body.touch-mode #stage{ width:min(100vw, calc(100dvh * 256 / 240)); }
     body.touch-mode{ --pad:clamp(120px, min(46vmin, calc((100vw - 100dvh * 256 / 240) / 2 - 24px)), 230px);
-                     --btn:clamp(76px, min(28vmin, calc((100vw - 100dvh * 256 / 240) / 2 - 40px)), 140px); }
+                     --btn:clamp(56px, min(22vmin, calc(((100vw - 100dvh * 256 / 240) / 2 - 30px) / 2.2)), 110px); }
   }
   @media (orientation: portrait){
-    body.touch-mode.pad-on{ justify-content:flex-start; }
+    body.touch-mode.pad-on{ align-items:flex-start; padding-top:max(env(safe-area-inset-top, 0px), 6vh); }
     body.touch-mode #stage{ width:100vw; }
-    body.touch-mode{ --pad:clamp(150px, 46vw, 240px); --btn:clamp(96px, 28vw, 150px); --edge:max(20px, 5vw); }
+    body.touch-mode{ --pad:clamp(140px, 42vw, 230px); --btn:clamp(64px, 19vw, 110px); --edge:max(18px, 5vw); }
   }
   #touch{ position:fixed; inset:0; z-index:40; pointer-events:none; display:none; font-family:var(--font); }
   body.touch-mode #touch.on{ display:block; }
@@ -533,39 +533,55 @@
     bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge));
     pointer-events:auto; touch-action:none;
   }
-  .arm{ position:absolute; background:rgba(232,185,35,.16); border:2px solid rgba(232,185,35,.8); border-radius:8px; }
-  .arm.up{ left:32%; top:0; width:36%; height:40%; }
-  .arm.down{ left:32%; bottom:0; width:36%; height:40%; }
-  .arm.left{ top:32%; left:0; height:36%; width:40%; }
-  .arm.right{ top:32%; right:0; height:36%; width:40%; }
-  .arm::after{ content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:9px solid transparent; }
-  .arm.up::after{ border-bottom-color:rgba(232,185,35,.95); margin-top:-4px; }
-  .arm.down::after{ border-top-color:rgba(232,185,35,.95); margin-top:4px; }
-  .arm.left::after{ border-right-color:rgba(232,185,35,.95); margin-left:-4px; }
-  .arm.right::after{ border-left-color:rgba(232,185,35,.95); margin-left:4px; }
-  .arm.on{ background:rgba(232,185,35,.6); }
-  .dpad-hub{ position:absolute; left:32%; top:32%; width:36%; height:36%; background:rgba(232,185,35,.1); }
-  #actionBtn{
-    position:absolute; width:var(--btn); height:var(--btn); border-radius:50%;
+  /* Controller look: black cross D-pad with a grey rim; red A and B in grey squares, labels in red underneath */
+  .dpad{ filter:drop-shadow(2px 0 0 #bdb8ae) drop-shadow(-2px 0 0 #bdb8ae) drop-shadow(0 2px 0 #bdb8ae) drop-shadow(0 -2px 0 #bdb8ae) drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+  .arm{ position:absolute; background:#1c1c1e; }
+  .arm.up{ left:32%; top:0; width:36%; height:40%; border-radius:6px 6px 0 0; }
+  .arm.down{ left:32%; bottom:0; width:36%; height:40%; border-radius:0 0 6px 6px; }
+  .arm.left{ top:32%; left:0; height:36%; width:40%; border-radius:6px 0 0 6px; }
+  .arm.right{ top:32%; right:0; height:36%; width:40%; border-radius:0 6px 6px 0; }
+  .arm::after{ content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:calc(var(--pad)*.055) solid transparent; }
+  .arm.up::after{ border-bottom-color:#4a4a4e; margin-top:-12%; }
+  .arm.down::after{ border-top-color:#4a4a4e; margin-top:12%; }
+  .arm.left::after{ border-right-color:#4a4a4e; margin-left:-12%; }
+  .arm.right::after{ border-left-color:#4a4a4e; margin-left:12%; }
+  .arm.on{ background:#4a4a50; }
+  .arm.on::after{ filter:brightness(1.8); }
+  .dpad-hub{ position:absolute; left:31%; top:31%; width:38%; height:38%; background:#1c1c1e; z-index:1; pointer-events:none; }
+  .dpad-hub::after{ content:''; position:absolute; left:28%; top:28%; width:44%; height:44%; border-radius:50%;
+    background:radial-gradient(circle at 40% 35%, #3a3a3e, #0e0e10 70%); }
+  #abBtns{ position:absolute; display:flex; gap:calc(var(--btn)*.18);
     right:calc(env(safe-area-inset-right, 0px) + var(--edge));
-    bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge) + (var(--pad) - var(--btn)) / 2);
-    background:rgba(209,68,14,.4); border:3px solid var(--danger);
-    color:var(--paper); font-size:clamp(11px, 3.4vmin, 16px);
-    display:flex; align-items:center; justify-content:center;
-    pointer-events:auto; touch-action:none;
-  }
-  #actionBtn.on{ background:rgba(209,68,14,.8); transform:scale(.95); }
+    bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge) + (var(--pad) - var(--btn)*1.3) / 2); }
+  .nes-btn{ position:relative; width:var(--btn); height:calc(var(--btn)*1.3); pointer-events:auto; touch-action:none; }
+  .nes-btn i{ position:absolute; left:0; top:0; width:var(--btn); height:var(--btn); border-radius:10%;
+    background:#d8d4ca; box-shadow:inset 0 -3px 0 #a8a49a, 0 4px 6px rgba(0,0,0,.45); }
+  .nes-btn i::after{ content:''; position:absolute; left:13%; top:13%; width:74%; height:74%; border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, #ff5a4a, #e0141e 55%, #a30a12); box-shadow:0 3px 0 #7a0a10; }
+  .nes-btn.on i::after{ transform:translateY(2px) scale(.96); box-shadow:0 1px 0 #7a0a10; filter:brightness(.85); }
+  .nes-btn span{ position:absolute; left:0; right:0; bottom:0; text-align:center; color:#e0141e;
+    font-size:calc(var(--btn)*.22); line-height:1; text-shadow:0 1px 0 #000; }
   #pauseTouch{
-    position:absolute; width:46px; height:36px;
+    position:absolute; width:58px; height:28px; border-radius:14px; letter-spacing:1px;
     right:calc(env(safe-area-inset-right, 0px) + 12px); top:calc(env(safe-area-inset-top, 0px) + 12px);
-    background:rgba(13,11,8,.6); border:2px solid var(--panel-line);
-    color:var(--paper); font-size:12px; pointer-events:auto;
+    background:#2a2a2c; border:3px solid #bdb8ae; box-shadow:0 3px 6px rgba(0,0,0,.45);
+    color:#e0141e; font-size:9px; pointer-events:auto;
     display:flex; align-items:center; justify-content:center;
   }
   @media (orientation: portrait){
     #pauseTouch{ top:auto; right:auto; left:50%; transform:translateX(-50%);
       bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge)); }
   }
+  /* Phones held upright: suggest turning sideways (game in the middle, D-pad left, A/B right). Dismissable. */
+  #rotateHint{ display:none; position:fixed; inset:0; z-index:60; background:rgba(13,11,8,.92); color:var(--paper);
+    font-family:var(--font); flex-direction:column; align-items:center; justify-content:center; gap:22px; text-align:center; padding:24px; }
+  @media (orientation: portrait){ body.touch-mode:not(.conf):not(.rot-ok) #rotateHint{ display:flex; } }
+  #rotateHint .ph{ width:44px; height:76px; border:4px solid var(--hazard); border-radius:8px; position:relative; animation:rotPhone 2.4s ease-in-out infinite; }
+  #rotateHint .ph::after{ content:''; position:absolute; left:50%; bottom:5px; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:var(--hazard); }
+  @keyframes rotPhone{ 0%,25%{ transform:rotate(0); } 55%,100%{ transform:rotate(-90deg); } }
+  #rotateHint h3{ margin:0; font-size:18px; line-height:1.5; color:var(--hazard); font-weight:normal; }
+  #rotateHint p{ margin:0; font-size:11px; line-height:1.8; }
+  #rotateHint button{ font-family:var(--font); font-size:11px; padding:10px 16px; background:transparent; color:var(--paper); border:2px solid var(--panel-line); }
   .fs-btn{ display:none; font-family:var(--font); font-size:calc(var(--u)*6); padding:calc(var(--u)*3) calc(var(--u)*6);
     background:rgba(13,11,8,.75); color:var(--hazard); border:calc(var(--u)*1) solid var(--hazard); }
   body.touch-mode .fs-btn, body.framed .fs-btn{ display:inline-block; }
@@ -888,6 +904,12 @@
 
 </div>
 
+<div id="rotateHint">
+  <div class="ph"></div>
+  <h3>TURN YOUR PHONE<br>SIDEWAYS</h3>
+  <p>D-pad on the left, A and B on the right, just like an old-school controller.</p>
+  <button id="rotateOk">PLAY UPRIGHT ANYWAY</button>
+</div>
 <div id="touch">
   <div class="dpad" id="dpad">
     <div class="dpad-hub"></div>
@@ -896,8 +918,11 @@
     <div class="arm left" data-dir="left"></div>
     <div class="arm right" data-dir="right"></div>
   </div>
-  <div id="actionBtn">LAY</div>
-  <div id="pauseTouch">II</div>
+  <div id="abBtns">
+    <div class="nes-btn" id="bBtn"><i></i><span>B</span></div>
+    <div class="nes-btn" id="actionBtn"><i></i><span>A</span></div>
+  </div>
+  <div id="pauseTouch">PAUSE</div>
 </div>
 
 <script>
@@ -1142,12 +1167,17 @@
     if(soundBlocked()){ Snd.unlock(); return; }   // first press just starts the sound
     if(performance.now()-audioStartedAt<500) return;   // this same press is what just started it
     const on=!soundOn(); settings.music=on; settings.sfx=on; saveSettings(); applySettings(); if(on){ Snd.unlock(); sfx.select(); } }
+  // attract-loop HOW TO PLAY panel: D-pad + A wording at the booth and on phones (the on-screen controller)
+  function howLabels(){
+    if(!$('howMove')) return;
+    const cf=settings.mode==='show'||document.body.classList.contains('touch-mode');
+    $('howMove').textContent=cf?'D-pad':'Joystick / arrows';
+    $('howHoldKey').textContent=cf?'HOLD A':'HOLD';
+    $('howHold').innerHTML=cf?'On <b>bare soil</b> or an <b>open drain</b>':'Action button on <b>bare soil</b> to lay a blanket';
+  }
   function applySettings(){
     document.body.classList.toggle('conf', settings.mode==='show');
-    if($('howMove')){ const cf=settings.mode==='show';
-      $('howMove').textContent=cf?'D-pad':'Joystick / arrows';
-      $('howHoldKey').textContent=cf?'HOLD A':'HOLD';
-      $('howHold').innerHTML=cf?'On <b>bare soil</b> or an <b>open drain</b>':'Action button on <b>bare soil</b> to lay a blanket'; }
+    howLabels();
     { const pz=settings.mode==='show'?(settings.prize||''):'';   // the booth's prize banner never shows on the online (public) board
     document.querySelectorAll('[data-prize]').forEach(el=>{ el.textContent=pz; el.style.display=pz?'':'none'; }); }
     if($('prizeBtn')) $('prizeBtn').textContent=settings.prize?'EDIT':'ADD';
@@ -1730,7 +1760,7 @@
   if(isCoarse) document.body.classList.add('touch-mode');
   window.addEventListener('touchstart', ()=>{ document.body.classList.add('touch-mode'); if(typeof touchLabels==='function') touchLabels(); }, {passive:true});
   if(/iP(hone|od)/.test(navigator.userAgent)) document.body.classList.add('ios');
-  function touchLabels(){ document.querySelector('.press-start').textContent=document.body.classList.contains('touch-mode')?'TAP TO START':'PRESS START'; }
+  function touchLabels(){ document.querySelector('.press-start').textContent=document.body.classList.contains('touch-mode')?'TAP TO START':'PRESS START'; howLabels(); }
   touchLabels();
   // D-pad reads the thumb's position relative to its center, so you can slide between
   // directions (and diagonals) without lifting your thumb.
@@ -1752,14 +1782,18 @@
   });
   dpad.addEventListener('pointermove', e=>{ if(e.pointerId===dpadPointer){ e.preventDefault(); markInput(); dpadSet(e.clientX,e.clientY); } });
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>dpad.addEventListener(ev, e=>{ if(e.pointerId===dpadPointer) dpadClear(); }));
-  const actionBtn=$('actionBtn');
-  actionBtn.addEventListener('pointerdown', e=>{
-    e.preventDefault(); markInput(); Snd.unlock();
-    try{ actionBtn.setPointerCapture(e.pointerId); }catch(err){}
-    touchHeld.action=true; actionBtn.classList.add('on');
-    if(navigator.vibrate) navigator.vibrate(8);
+  // A lays the blanket; B does too (any red button works, like the old LAY button)
+  const abHeld={a:false,b:false};
+  [['a','actionBtn'],['b','bBtn']].forEach(([k,id])=>{
+    const el=$(id);
+    el.addEventListener('pointerdown', e=>{
+      e.preventDefault(); markInput(); Snd.unlock();
+      try{ el.setPointerCapture(e.pointerId); }catch(err){}
+      abHeld[k]=true; touchHeld.action=true; el.classList.add('on');
+      if(navigator.vibrate) navigator.vibrate(8);
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev, ()=>{ abHeld[k]=false; touchHeld.action=abHeld.a||abHeld.b; el.classList.remove('on'); }));
   });
-  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>actionBtn.addEventListener(ev, e=>{ touchHeld.action=false; actionBtn.classList.remove('on'); }));
   // Embedded on a website (e.g. Wix "Embed a Site"), the host frame usually blocks fullscreen:
   // there, FULL SCREEN opens the game in its own tab instead, where fullscreen works.
   const IN_FRAME=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
@@ -1770,8 +1804,12 @@
     const el=document.documentElement;
     if(FRAME_BLOCKS_FS){ openOwnTab(); return; }
     if(document.fullscreenElement || !el.requestFullscreen) return;
-    el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+    el.requestFullscreen({navigationUI:'hide'}).then(()=>{   // Android: hold the game sideways while full screen
+      try{ if(screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }catch(e){}
+    }).catch(()=>{});
   }
+  try{ if(sessionStorage.getItem('eh_rot_ok')) document.body.classList.add('rot-ok'); }catch(e){}
+  $('rotateOk').addEventListener('click', e=>{ e.stopPropagation(); document.body.classList.add('rot-ok'); try{ sessionStorage.setItem('eh_rot_ok','1'); }catch(err){} });
   $('fsBtn').addEventListener('click', e=>{ e.stopPropagation(); Snd.unlock(); enterFullscreen(); });
   $('pauseTouch').addEventListener('pointerdown', e=>{ e.preventDefault(); markInput(); kbLatch.pause=true; });
   document.addEventListener('contextmenu', e=>e.preventDefault());
@@ -2674,9 +2712,9 @@
     if(conf){
       pad=`<div class="kb-wrap">${PAD_SVG}<span class="kb-cap">D-PAD: MOVE</span><span class="kb-cap">A: LAY BLANKET</span></div>`;
       move='D-pad'; act='A';
-    } else if(touch){
-      pad=`<div class="kb-wrap"><div class="kb"><div class="kb-row"><span class="kc" data-k="up">${tri(0)}</span></div><div class="kb-row"><span class="kc" data-k="left">${tri(270)}</span><span class="kc" data-k="down">${tri(180)}</span><span class="kc" data-k="right">${tri(90)}</span></div></div><span class="kc wide" data-k="act">LAY</span><div class="kb-cap">USE THE ON-SCREEN BUTTONS</div></div>`;
-      move='the on-screen arrows'; act='LAY';
+    } else if(touch){   // phones: the on-screen controller (D-pad + red A)
+      pad=`<div class="kb-wrap">${PAD_SVG}<span class="kb-cap">D-PAD: MOVE</span><span class="kb-cap">A: LAY BLANKET</span></div>`;
+      move='the D-pad'; act='A';
     } else {
       const cluster=(u,l,d,r)=>`<div class="kb"><div class="kb-row"><span class="kc" data-k="up">${u}</span></div><div class="kb-row"><span class="kc" data-k="left">${l}</span><span class="kc" data-k="down">${d}</span><span class="kc" data-k="right">${r}</span></div></div>`;
       pad=`<div class="kb-wrap"><div class="kb-pair">${cluster('W','A','S','D')}<span class="kb-or">OR</span>${cluster(tri(0),tri(270),tri(180),tri(90))}</div><span class="kb-cap">MOVE</span><span class="kc wide" data-k="act">SPACE</span><span class="kb-cap">LAY BLANKET</span></div>`;
@@ -3111,7 +3149,7 @@
     let holdAt=null;
     const holdBtn=(x,y)=>{
       const pads=navigator.getGamepads?[...navigator.getGamepads()].some(Boolean):false;
-      const label=(settings.mode==='show'||pads)?'A':document.body.classList.contains('touch-mode')?'LAY':'SPACE';
+      const label=(settings.mode==='show'||pads||document.body.classList.contains('touch-mode'))?'A':'SPACE';
       const down=Math.floor(t*4)%2===0, oy=down?1:0;
       c.font='5px '+FONT; c.textAlign='center';
       c.fillStyle='#0d0b08'; c.fillText('HOLD',x+1,y-9); c.fillStyle='#fff3c4'; c.fillText('HOLD',x,y-10);
