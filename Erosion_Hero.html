@@ -2881,7 +2881,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       if(e.kind==='hero') return `<button class="cs-cell" data-i="${i}" ${at}><img src="${e.c.face}" alt="${e.c.name}"></button>`;
       if(e.kind==='unlock2') return `<button class="cs-wide" data-i="${i}" ${at}>${KEY_SVG}<span>UNLOCK SUPER DUPER<br>SECRET HEROES</span></button>`;
       return csOpen()
-        ? `<button class="cs-wide" data-i="${i}" ${at}>${KEY_SVG}<span>UNLOCK SECRET HEROES</span></button>`
+        ? `<button class="cs-wide" data-i="${i}" ${at}><span>UNLOCK SECRET HEROES</span></button>`
         : `<button class="cs-wide locked" data-i="${i}" ${at}>${LOCK_SVG}<span>${coop?'LOCKED':'SECRET HEROES LOCKED'}</span></button>`;
     };
     $('csGrid').innerHTML=csEntries.map(cell).join('');
