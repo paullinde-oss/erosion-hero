@@ -562,16 +562,13 @@
   .nes-btn.on i::after{ transform:translateY(2px) scale(.96); box-shadow:0 1px 0 #7a0a10; filter:brightness(.85); }
   .nes-btn span{ position:absolute; left:0; right:0; bottom:0; text-align:center; color:#e0141e;
     font-size:calc(var(--btn)*.22); line-height:1; text-shadow:0 1px 0 #000; }
+  /* PAUSE sits centred just above the A and B buttons (it lives inside #abBtns) */
   #pauseTouch{
-    position:absolute; width:58px; height:28px; border-radius:14px; letter-spacing:1px;
-    right:calc(env(safe-area-inset-right, 0px) + 12px); top:calc(env(safe-area-inset-top, 0px) + 12px);
+    position:absolute; left:50%; transform:translateX(-50%); bottom:calc(100% + 18px);
+    width:96px; height:38px; border-radius:19px; letter-spacing:1px; padding-left:1px;
     background:#2a2a2c; border:3px solid #bdb8ae; box-shadow:0 3px 6px rgba(0,0,0,.45);
-    color:#e0141e; font-size:9px; pointer-events:auto;
+    color:#e0141e; font-size:11px; line-height:1; pointer-events:auto; touch-action:none;
     display:flex; align-items:center; justify-content:center;
-  }
-  @media (orientation: portrait){
-    #pauseTouch{ top:auto; right:auto; left:50%; transform:translateX(-50%);
-      bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge)); }
   }
   /* Phones held upright: suggest turning sideways (game in the middle, D-pad left, A/B right). Dismissable. */
   #rotateHint{ display:none; position:fixed; inset:0; z-index:60; background:rgba(13,11,8,.92); color:var(--paper);
@@ -922,8 +919,8 @@
   <div id="abBtns">
     <div class="nes-btn" id="bBtn"><i></i><span>B</span></div>
     <div class="nes-btn" id="actionBtn"><i></i><span>A</span></div>
+    <div id="pauseTouch">PAUSE</div>
   </div>
-  <div id="pauseTouch">PAUSE</div>
 </div>
 
 <script>
