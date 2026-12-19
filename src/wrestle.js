@@ -207,7 +207,7 @@
           break;
         case 'leap': wrUpdateLeap(o,opp); break;
         case 'roll': {
-          const u=Math.min(1,o.t/0.55); o.x=lerp(o.rx0,o.rx1,u); o.z=lerp(o.rz0,o.rz1,u); o.y=6*Math.sin(Math.PI*u);
+          const u=Math.min(1,o.t/0.55); o.x=lerp(o.rx0,o.rx1,u); o.z=lerp(o.rz0,o.rz1,u); o.y=(WR_IMG[o.who].rollside?2:6)*Math.sin(Math.PI*u);
           if(u>=1){ o.y=0; o.out=o.rOut; wrSetSt(o,'idle'); }
           break;
         }
@@ -515,7 +515,10 @@
       case 'climb': return K('climb');
       case 'perch': return K('perch');
       case 'leap': return K(o.lk);
-      case 'roll': return K('roll');
+      case 'roll': {   // 3-frame roll art: side (mirrored by face), toward the camera, or away from it
+        const dx=o.rx1-o.rx0, dz=o.rz1-o.rz0, k=Math.abs(dz)>Math.abs(dx)?(dz>0?'rollfront':'rollback'):'rollside';
+        return WR_IMG[o.who][k] ? K(k, Math.min(2, Math.floor(wrRollU(o)*3))) : K('roll');
+      }
       case 'hit': return K('hit');
       case 'fall': return K('fall');
       case 'down': return K('down');
@@ -571,7 +574,7 @@
   function wrDrawWrestler(o){
     const [k,i]=wrFrame(o), flat=['down','pinned','fall','held','thrown-air','thrown-land','roll','dive','elbowdrop','special-1'].includes(k);
     if(o.st!=='perch'&&o.st!=='climb') wrShadow(o.x, o.z, flat?12:8);
-    wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash, k==='walk-up'?0:wrBloodAmt(o), o.who==='brett'?1:0);   // no face to bleed on from behind
+    wrSprite(WR_IMG[o.who], k, i, o.x, o.z, o.y, o.face, o.flash, k==='walk-up'||k==='rollback'?0:wrBloodAmt(o), o.who==='brett'?1:0);   // no face to bleed on from behind
   }
   // Combined sprites for two wrestlers tangled together; frames 1-2 alternate every 175 ms.
   //  lockup: Hogan is on the left in the art, so mirror it when Brett is on the left.
