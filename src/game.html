@@ -514,7 +514,8 @@
     --edge:18px;
   }
   body.touch-mode{ touch-action:none; overscroll-behavior:none; }
-  body.touch-mode #stage{ box-shadow:none; }
+  body.touch-mode #stage{ box-shadow:none; pointer-events:none; }   /* phones: no tapping the screen, the controller does everything */
+  body.touch-mode:not(.pad-play) #pauseTouch{ display:none; }
   @media (orientation: landscape){
     body.touch-mode #stage{ width:min(100vw, calc(100dvh * 256 / 240)); }
     body.touch-mode{ --pad:clamp(120px, min(46vmin, calc((100vw - 100dvh * 256 / 240) / 2 - 24px)), 230px);
@@ -584,7 +585,7 @@
   #rotateHint button{ font-family:var(--font); font-size:11px; padding:10px 16px; background:transparent; color:var(--paper); border:2px solid var(--panel-line); }
   .fs-btn{ display:none; font-family:var(--font); font-size:calc(var(--u)*6); padding:calc(var(--u)*3) calc(var(--u)*6);
     background:rgba(13,11,8,.75); color:var(--hazard); border:calc(var(--u)*1) solid var(--hazard); }
-  body.touch-mode .fs-btn, body.framed .fs-btn{ display:inline-block; }
+  body.framed .fs-btn{ display:inline-block; }
   body.framed.ios .fs-btn{ display:inline-block; }
   body.framed .fs-hint{ display:none !important; }
   .fs-hint{ display:none; font-size:calc(var(--u)*5); color:var(--paper); background:rgba(13,11,8,.75); padding:calc(var(--u)*2) calc(var(--u)*4); }
@@ -1760,7 +1761,7 @@
   if(isCoarse) document.body.classList.add('touch-mode');
   window.addEventListener('touchstart', ()=>{ document.body.classList.add('touch-mode'); if(typeof touchLabels==='function') touchLabels(); }, {passive:true});
   if(/iP(hone|od)/.test(navigator.userAgent)) document.body.classList.add('ios');
-  function touchLabels(){ document.querySelector('.press-start').textContent=document.body.classList.contains('touch-mode')?'TAP TO START':'PRESS START'; howLabels(); }
+  function touchLabels(){ document.querySelector('.press-start').textContent=document.body.classList.contains('touch-mode')?'PRESS A TO START':'PRESS START'; howLabels(); }
   touchLabels();
   // D-pad reads the thumb's position relative to its center, so you can slide between
   // directions (and diagonals) without lifting your thumb.
@@ -1783,16 +1784,19 @@
   dpad.addEventListener('pointermove', e=>{ if(e.pointerId===dpadPointer){ e.preventDefault(); markInput(); dpadSet(e.clientX,e.clientY); } });
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>dpad.addEventListener(ev, e=>{ if(e.pointerId===dpadPointer) dpadClear(); }));
   // A lays the blanket; B does too (any red button works, like the old LAY button)
+  //  In menus A selects and B goes back; while playing either one lays the blanket.
   const abHeld={a:false,b:false};
+  const abSync=()=>{ const play=['PLAYING','COUNTDOWN','ENTRY'].includes(state);
+    touchHeld.action=abHeld.a||(play&&abHeld.b); touchHeld.back=!play&&abHeld.b; };
   [['a','actionBtn'],['b','bBtn']].forEach(([k,id])=>{
     const el=$(id);
     el.addEventListener('pointerdown', e=>{
-      e.preventDefault(); markInput(); Snd.unlock();
+      e.preventDefault(); markInput(); Snd.unlock(); padFullscreen();
       try{ el.setPointerCapture(e.pointerId); }catch(err){}
-      abHeld[k]=true; touchHeld.action=true; el.classList.add('on');
+      abHeld[k]=true; abSync(); el.classList.add('on');
       if(navigator.vibrate) navigator.vibrate(8);
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev, ()=>{ abHeld[k]=false; touchHeld.action=abHeld.a||abHeld.b; el.classList.remove('on'); }));
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev, ()=>{ abHeld[k]=false; abSync(); el.classList.remove('on'); }));
   });
   // Embedded on a website (e.g. Wix "Embed a Site"), the host frame usually blocks fullscreen:
   // there, FULL SCREEN opens the game in its own tab instead, where fullscreen works.
@@ -1810,6 +1814,8 @@
   }
   try{ if(sessionStorage.getItem('eh_rot_ok')) document.body.classList.add('rot-ok'); }catch(e){}
   $('rotateOk').addEventListener('click', e=>{ e.stopPropagation(); document.body.classList.add('rot-ok'); try{ sessionStorage.setItem('eh_rot_ok','1'); }catch(err){} });
+  // phones: the first A/B press on the title screen goes full screen (the button press counts as the tap browsers require)
+  function padFullscreen(){ if(state==='TITLE' && !FRAME_BLOCKS_FS && !document.body.classList.contains('ios')) enterFullscreen(); }
   $('fsBtn').addEventListener('click', e=>{ e.stopPropagation(); Snd.unlock(); enterFullscreen(); });
   $('pauseTouch').addEventListener('pointerdown', e=>{ e.preventDefault(); markInput(); kbLatch.pause=true; });
   document.addEventListener('contextmenu', e=>e.preventDefault());
@@ -2746,7 +2752,7 @@
       <div><span class="keycap">AVOID</span><span>The <b>Inspector's</b> sightline</span></div>
       ${yard?`<div class="tip"><span class="keycap tip">TIP</span><span>Grab a <b>16' ROLL</b>: your next blanket covers <b>two patches</b></span></div>`:''}`+
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
-    $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'TAP TO START':'PRESS SPACE TO START';
+    $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'PRESS A TO START':'PRESS SPACE TO START';
     demoCtx=crispCtx($('ctrlDemo'));
     state='CONTROLS'; ctrlT=0; show('ctrlScreen');
   }
@@ -4089,7 +4095,12 @@
       case 'BRIEFING':
         updateBrief(dt); break;
       case 'PAUSED': case 'BOARD': case 'HOWTO':
-        menuNav(); break;
+        if(menuNav()) break;
+        if(pressed.back){   // B: resume from pause, otherwise back to the main menu
+          const b=currentOverlay&&currentOverlay.querySelector(state==='PAUSED'?'[data-act="resume"]':'[data-act="title"]');
+          if(b){ sfx.select(); b.click(); }
+        }
+        break;
       case 'CLEAR': case 'RESULTS':
         updateTally(dt); break;
       case 'STATS':
@@ -5744,9 +5755,11 @@
       draw();
       Snd.update();
       updateIdle(now);
-      const padOn=['PLAYING','COUNTDOWN','ENTRY'].includes(state);
-      document.querySelector('#touch').classList.toggle('on', padOn);
-      document.body.classList.toggle('pad-on', padOn);
+      // phones: the on-screen controller is up the whole time (menus too); PAUSE only while playing
+      const padPlay=['PLAYING','COUNTDOWN','ENTRY'].includes(state);
+      document.querySelector('#touch').classList.add('on');
+      document.body.classList.add('pad-on');
+      document.body.classList.toggle('pad-play', padPlay);
       if(now-cursorShownAt>2500) document.body.classList.add('hide-cursor');
     }catch(err){
       // one bad frame must never kill the loop; surface it for booth QA
