@@ -534,23 +534,20 @@
     bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge));
     pointer-events:auto; touch-action:none;
   }
-  /* Controller look: black cross D-pad with a grey rim; red A and B in grey squares, labels in red underneath */
-  .dpad{ filter:drop-shadow(2px 0 0 #bdb8ae) drop-shadow(-2px 0 0 #bdb8ae) drop-shadow(0 2px 0 #bdb8ae) drop-shadow(0 -2px 0 #bdb8ae) drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
-  .arm{ position:absolute; background:#1c1c1e; }
-  .arm.up{ left:32%; top:0; width:36%; height:40%; border-radius:6px 6px 0 0; }
-  .arm.down{ left:32%; bottom:0; width:36%; height:40%; border-radius:0 0 6px 6px; }
-  .arm.left{ top:32%; left:0; height:36%; width:40%; border-radius:6px 0 0 6px; }
-  .arm.right{ top:32%; right:0; height:36%; width:40%; border-radius:0 6px 6px 0; }
-  .arm::after{ content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:calc(var(--pad)*.055) solid transparent; }
-  .arm.up::after{ border-bottom-color:#4a4a4e; margin-top:-12%; }
-  .arm.down::after{ border-top-color:#4a4a4e; margin-top:12%; }
-  .arm.left::after{ border-right-color:#4a4a4e; margin-left:-12%; }
-  .arm.right::after{ border-left-color:#4a4a4e; margin-left:12%; }
-  .arm.on{ background:#4a4a50; }
-  .arm.on::after{ filter:brightness(1.8); }
-  .dpad-hub{ position:absolute; left:31%; top:31%; width:38%; height:38%; background:#1c1c1e; z-index:1; pointer-events:none; }
-  .dpad-hub::after{ content:''; position:absolute; left:28%; top:28%; width:44%; height:44%; border-radius:50%;
-    background:radial-gradient(circle at 40% 35%, #3a3a3e, #0e0e10 70%); }
+  /* Thumbstick on the left (push any angle); red A and B in grey squares on the right, labels in red underneath */
+  .joy-base{ position:absolute; inset:0; border-radius:50%;
+    background:radial-gradient(circle at 50% 45%, #2c2c30, #161618 70%);
+    border:3px solid #bdb8ae; box-shadow:inset 0 0 0 calc(var(--pad)*.06) rgba(0,0,0,.25), 0 4px 8px rgba(0,0,0,.45); }
+  .jt{ position:absolute; left:50%; top:50%; border:calc(var(--pad)*.045) solid transparent; transform:translate(-50%,-50%); }
+  .jt.up{ border-bottom-color:#4a4a4e; margin-top:calc(var(--pad)*-.4); }
+  .jt.down{ border-top-color:#4a4a4e; margin-top:calc(var(--pad)*.4); }
+  .jt.left{ border-right-color:#4a4a4e; margin-left:calc(var(--pad)*-.4); }
+  .jt.right{ border-left-color:#4a4a4e; margin-left:calc(var(--pad)*.4); }
+  .jt.on{ filter:brightness(2.2); }
+  .joy-knob{ position:absolute; left:50%; top:50%; width:44%; height:44%; margin:-22% 0 0 -22%; border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle at 40% 34%, #4a4a50, #1a1a1c 65%, #0c0c0e);
+    border:3px solid #bdb8ae; box-shadow:0 5px 8px rgba(0,0,0,.55); will-change:transform; }
+  .dpad.held .joy-knob{ border-color:#e8e4da; }
   #abBtns{ position:absolute; display:flex; gap:calc(var(--btn)*.18);
     right:calc(env(safe-area-inset-right, 0px) + var(--edge));
     bottom:calc(env(safe-area-inset-bottom, 0px) + var(--edge) + (var(--pad) - var(--btn)*1.3) / 2); }
@@ -910,11 +907,8 @@
 </div>
 <div id="touch">
   <div class="dpad" id="dpad">
-    <div class="dpad-hub"></div>
-    <div class="arm up" data-dir="up"></div>
-    <div class="arm down" data-dir="down"></div>
-    <div class="arm left" data-dir="left"></div>
-    <div class="arm right" data-dir="right"></div>
+    <div class="joy-base"><i class="jt up"></i><i class="jt down"></i><i class="jt left"></i><i class="jt right"></i></div>
+    <div class="joy-knob" id="joyKnob"></div>
   </div>
   <div id="abBtns">
     <div class="nes-btn" id="bBtn"><i></i><span>B</span></div>
@@ -1734,7 +1728,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     }
   });
   window.addEventListener('keyup', e=>{ const b=KEYMAP[e.code]; if(b) kbHeld[b]=false; });   // (keyup always clears, even from a text box)
-  window.addEventListener('blur', ()=>{ BTNS.forEach(b=>{ kbHeld[b]=false; touchHeld[b]=false; }); });
+  window.addEventListener('blur', ()=>{ BTNS.forEach(b=>{ kbHeld[b]=false; touchHeld[b]=false; }); joyVec=null; });
 
   function pollGamepads(){
     BTNS.forEach(b=>padHeld[b]=false);
@@ -1809,8 +1803,9 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   const MENU_LOCK=['PAUSED','BRIEFING','STATS','CLEAR','RESULTS','ENDING','DUELEND','HOWTO','BOARD','ENTRY'];
   let pausedBy=null;
   // IN = the controls steering the hero being updated: the merged input solo, that player's own controller in 2P
-  let IN=held;
+  let IN=held, joyVec=null;   // joyVec: the on-screen thumbstick's direction (unit vector) while it's pushed
   function inputVec(){
+    if(IN===held && joyVec && document.body.classList.contains('touch-mode')) return {x:joyVec.x, y:joyVec.y};
     let x=0,y=0;
     if(IN.up) y-=1; if(IN.down) y+=1;
     if(IN.left) x-=1; if(IN.right) x+=1;
@@ -1825,22 +1820,29 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   if(/iP(hone|od)/.test(navigator.userAgent)) document.body.classList.add('ios');
   function touchLabels(){ document.querySelector('.press-start').textContent=document.body.classList.contains('touch-mode')?'PRESS A TO START':'PRESS START'; howLabels(); }
   touchLabels();
-  // D-pad reads the thumb's position relative to its center, so you can slide between
-  // directions (and diagonals) without lifting your thumb.
-  const dpad=$('dpad');
-  const arms={}; dpad.querySelectorAll('.arm').forEach(a=>arms[a.dataset.dir]=a);
+  // Thumbstick: the knob follows the thumb (clamped to the ring). While playing the hero walks at the exact
+  // angle pushed (joyVec, read by inputVec); menus get a single direction (whichever axis is pushed most).
+  const dpad=$('dpad'), joyKnob=$('joyKnob');
+  const jts={}; dpad.querySelectorAll('.jt').forEach(a=>jts[a.classList[1]]=a);
   let dpadPointer=null;
   function dpadSet(x,y){
-    const r=dpad.getBoundingClientRect();
-    const dx=(x-(r.left+r.width/2))/(r.width/2), dy=(y-(r.top+r.height/2))/(r.height/2);
-    const m=Math.hypot(dx,dy), on=m>0.2, k=0.383*m; // 8-way: 45-degree sectors
-    touchHeld.up=on&&dy<-k; touchHeld.down=on&&dy>k; touchHeld.left=on&&dx<-k; touchHeld.right=on&&dx>k;
-    for(const d in arms) arms[d].classList.toggle('on', !!touchHeld[d]);
+    const r=dpad.getBoundingClientRect(), R=r.width/2;
+    let dx=(x-(r.left+R))/R, dy=(y-(r.top+R))/R; const m=Math.hypot(dx,dy);
+    const lim=0.56; const kx=m>lim?dx*lim/m:dx, ky=m>lim?dy*lim/m:dy;   // knob travel: just inside the ring
+    joyKnob.style.transform=`translate(${kx*R}px,${ky*R}px)`;
+    const on=m>0.18, play=['PLAYING','COUNTDOWN','ENTRY'].includes(state);
+    joyVec=on ? {x:dx/m, y:dy/m} : null;
+    if(play){ const k=0.383;   // 8-way flags too (facing, anything that reads held.*)
+      touchHeld.up=on&&dy/m<-k; touchHeld.down=on&&dy/m>k; touchHeld.left=on&&dx/m<-k; touchHeld.right=on&&dx/m>k; }
+    else { const hz=Math.abs(dx)>=Math.abs(dy);
+      touchHeld.up=on&&!hz&&dy<0; touchHeld.down=on&&!hz&&dy>0; touchHeld.left=on&&hz&&dx<0; touchHeld.right=on&&hz&&dx>0; }
+    for(const d in jts) jts[d].classList.toggle('on', !!touchHeld[d]);
   }
-  function dpadClear(){ dpadPointer=null; ['up','down','left','right'].forEach(d=>{ touchHeld[d]=false; arms[d].classList.remove('on'); }); }
+  function dpadClear(){ dpadPointer=null; joyVec=null; dpad.classList.remove('held'); joyKnob.style.transform='';
+    ['up','down','left','right'].forEach(d=>{ touchHeld[d]=false; jts[d].classList.remove('on'); }); }
   dpad.addEventListener('pointerdown', e=>{
     e.preventDefault(); markInput(); Snd.unlock();
-    dpadPointer=e.pointerId; try{ dpad.setPointerCapture(e.pointerId); }catch(err){}
+    dpadPointer=e.pointerId; dpad.classList.add('held'); try{ dpad.setPointerCapture(e.pointerId); }catch(err){}
     dpadSet(e.clientX,e.clientY);
   });
   dpad.addEventListener('pointermove', e=>{ if(e.pointerId===dpadPointer){ e.preventDefault(); markInput(); dpadSet(e.clientX,e.clientY); } });
