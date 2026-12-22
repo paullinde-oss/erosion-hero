@@ -683,6 +683,7 @@
       <div class="menu">
         <button class="btn" data-act="resume">RESUME</button>
         <button class="btn" data-act="sound" id="pauseSoundBtn">SOUND: ON</button>
+        <button class="btn" data-act="track" id="pauseTrackBtn">MUSIC: CLASSIC</button>
         <button class="btn" data-act="restart">RESTART</button>
         <button class="btn" data-act="quit">MAIN MENU</button>
       </div>
@@ -1535,6 +1536,22 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       {type:'triangle', gain:0.09, src:"F#5 - - . E5 - D5 - | A4 - - - - - . . | B4 - D5 - E5 - F#5 - | E5 - - - - - . . | G5 - - . F#5 - E5 - | D5 - - - B4 - - . | A4 - B4 - D5 - E5 - | D5 - - - - - . ."},
       {type:'triangle', gain:0.14, src:"D3 . A3 . D3 . A3 . | D3 . A3 . D3 . A3 . | G2 . D3 . G2 . D3 . | A2 . E3 . A2 . E3 . | G2 . D3 . G2 . D3 . | B2 . F#3 . B2 . F#3 . | G2 . D3 . A2 . E3 . | D3 . A3 . D3 . . ."},
       {drum:true, src:DR("k . h . . . h .",8)}]},
+    // ---- alternate site music (pick from the pause menu); CLASSIC = the per-site songs above ----
+    hustle:{bpm:160, loop:true, ch:[   // G major chase
+      {type:'square', gain:0.042, src:"G5 . D5 . G5 A5 B5 . | A5 . F#5 . D5 - - . | E5 . G5 . B5 . A5 G5 | E5 - C5 - E5 - G5 . | D5 . G5 . B5 . D6 . | C6 . B5 . A5 - F#5 . | G5 . E5 . C5 . E5 G5 | F#5 - - - D5 . . ."},
+      {type:'square', gain:0.016, src:"B4 D5 G4 D5 B4 D5 G4 D5 | A4 D5 F#4 D5 A4 D5 F#4 D5 | G4 B4 E4 B4 G4 B4 E4 B4 | G4 C5 E4 C5 G4 C5 E4 C5 | B4 D5 G4 D5 B4 D5 G4 D5 | A4 D5 F#4 D5 A4 D5 F#4 D5 | G4 C5 E4 C5 G4 C5 E4 C5 | A4 D5 F#4 D5 A4 C5 F#4 A4"},
+      {type:'triangle', gain:0.16, src:"G2 G3 G2 G3 G2 G3 G2 G3 | D2 D3 D2 D3 D2 D3 D2 D3 | E2 E3 E2 E3 E2 E3 E2 E3 | C2 C3 C2 C3 C2 C3 C2 C3 | G2 G3 G2 G3 G2 G3 G2 G3 | D2 D3 D2 D3 D2 D3 D2 D3 | C2 C3 C2 C3 C2 C3 C2 C3 | D2 D3 D2 D3 F#2 F#3 A2 A3"},
+      {drum:true, src:DR("k h s h k h s h",7)+"k h s h s s s s"}]},
+    night:{bpm:144, loop:true, ch:[   // E minor, moody and driving
+      {type:'square', gain:0.04, src:"E5 - - . G5 . B5 . | C6 - B5 - G5 - E5 . | D5 - - . F#5 . A5 . | B5 - - - D#5 - - . | E5 . G5 . B5 . E6 . | C6 . B5 . G5 . E5 . | A5 . G5 . F#5 . E5 . | D#5 - B4 - D#5 - F#5 ."},
+      {type:'square', gain:0.016, src:"E4 G4 B4 G4 E4 G4 B4 G4 | C4 E4 G4 E4 C4 E4 G4 E4 | D4 F#4 A4 F#4 D4 F#4 A4 F#4 | B3 D#4 F#4 D#4 B3 D#4 F#4 D#4 | E4 G4 B4 G4 E4 G4 B4 G4 | C4 E4 G4 E4 C4 E4 G4 E4 | A3 C4 E4 C4 A3 C4 E4 C4 | B3 D#4 F#4 D#4 B3 D#4 F#4 D#4"},
+      {type:'triangle', gain:0.17, src:"E2 . E2 E3 . E2 . E2 | C2 . C2 C3 . C2 . C2 | D2 . D2 D3 . D2 . D2 | B1 . B1 B2 . B1 . B1 | E2 . E2 E3 . E2 . E2 | C2 . C2 C3 . C2 . C2 | A1 . A1 A2 . A1 . A1 | B1 . B1 B2 . B1 . B1"},
+      {drum:true, src:DR("k h h s h k s h",8)}]},
+    sunny:{bpm:126, loop:true, ch:[   // C major, bouncy island shuffle
+      {type:'square', gain:0.044, src:"E5 . G5 . C6 - G5 . | A5 . F5 . A5 - C6 . | B5 . G5 . D5 . F5 . | E5 - - - C5 . D5 . | E5 . E5 . A5 - E5 . | F5 . A5 . C6 - A5 . | G5 . F5 . E5 . D5 . | C5 - - - . . G4 ."},
+      {type:'square', gain:0.018, src:". E4 . E4 . E4 . E4 | . F4 . F4 . F4 . F4 | . G4 . G4 . G4 . G4 | . E4 . E4 . E4 . E4 | . A4 . A4 . A4 . A4 | . F4 . F4 . F4 . F4 | . G4 . G4 . G4 . G4 | . E4 . E4 . E4 . E4"},
+      {type:'triangle', gain:0.17, src:"C3 . . C3 . . G2 . | F2 . . F2 . . C3 . | G2 . . G2 . . D3 . | C3 . . C3 . . G2 . | A2 . . A2 . . E2 . | F2 . . F2 . . C3 . | G2 . . G2 . . D3 . | C3 . . C3 . . G2 ."},
+      {drum:true, src:DR("k h s k h h s h",8)}]},
     clear:{bpm:200, loop:false, ch:[
       {type:'square', gain:0.06, src:"C5 E5 G5 C6 - . G5 C6 - - - -"},
       {type:'triangle', gain:0.16, src:"C3 . . C3 - . G2 C3 - - - -"}]},
@@ -1545,6 +1562,10 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       {type:'square', gain:0.06, src:"C5 C5 C5 - G4 - A4 - B4 - C5 - - . E5 - G5 - - - C6 - - -"},
       {type:'triangle', gain:0.16, src:"C3 . C3 . E3 . F3 . G3 . C3 . . . C3 . G2 . . . C3 - - -"}]}
   };
+  // Site music themes, picked on the pause menu (remembered on this device). CLASSIC plays each site's own song.
+  const MUSIC_THEMES=[{name:'CLASSIC'},{name:'HUSTLE',song:'hustle'},{name:'NIGHT SHIFT',song:'night'},{name:'SUNNY SITE',song:'sunny'}];
+  let musicTheme=0; try{ musicTheme=Math.max(0, Math.min(MUSIC_THEMES.length-1, +localStorage.getItem('eh_music_theme')||0)); }catch(e){}
+  const siteSong=type=>MUSIC_THEMES[musicTheme].song||type;
   const SONGS={};
   Object.keys(SONG_SRC).forEach(k=>{
     const s=SONG_SRC[k];
@@ -1675,8 +1696,9 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   const KEYMAP={
     ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
     ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right',
-    Space:'action', KeyZ:'action', KeyX:'action', ControlLeft:'action', AltLeft:'action', ShiftLeft:'action',
-    Slash:'action', Period:'action', Numpad0:'action', ShiftRight:'action', ControlRight:'action', KeyQ:'action', KeyE:'action',   // 2P on one keyboard
+    Space:'action', KeyZ:'back', KeyX:'action', ControlLeft:'action', AltLeft:'action', ShiftLeft:'back',
+    Slash:'action', Period:'back', Numpad0:'action', ShiftRight:'back', ControlRight:'action', KeyQ:'back', KeyE:'action',   // 2P on one keyboard
+    // B keys (. Right-Shift for the arrows player, Q Z Left-Shift for W A S D) go back in menus and lay blankets in play
     Enter:'start', NumpadEnter:'start', Digit1:'start',
     Escape:'pause', KeyP:'pause', Backspace:'back'
   };
@@ -1694,9 +1716,9 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   // Sources: 'kbA' = arrows + / (or . , right Shift, right Ctrl, Numpad 0), 'kbB' = WASD + Space (or Q/E/left Shift/Ctrl/Alt/Z/X),
   // 'padN' = gamepad N. lastSrc is whichever source pressed something most recently.
   const KB_SRC={ArrowUp:['kbA','up'],ArrowDown:['kbA','down'],ArrowLeft:['kbA','left'],ArrowRight:['kbA','right'],
-    Slash:['kbA','action'],Period:['kbA','action'],Numpad0:['kbA','action'],ShiftRight:['kbA','action'],ControlRight:['kbA','action'],Enter:['kbA','start'],NumpadEnter:['kbA','start'],Backspace:['kbA','back'],
+    Slash:['kbA','action'],Period:['kbA','back'],Numpad0:['kbA','action'],ShiftRight:['kbA','back'],ControlRight:['kbA','action'],Enter:['kbA','start'],NumpadEnter:['kbA','start'],Backspace:['kbA','back'],
     KeyW:['kbB','up'],KeyS:['kbB','down'],KeyA:['kbB','left'],KeyD:['kbB','right'],
-    Space:['kbB','action'],KeyQ:['kbB','action'],KeyE:['kbB','action'],ShiftLeft:['kbB','action'],ControlLeft:['kbB','action'],AltLeft:['kbB','action'],KeyZ:['kbB','action'],KeyX:['kbB','action'],Digit1:['kbB','start']};
+    Space:['kbB','action'],KeyQ:['kbB','back'],KeyE:['kbB','action'],ShiftLeft:['kbB','back'],ControlLeft:['kbB','action'],AltLeft:['kbB','action'],KeyZ:['kbB','back'],KeyX:['kbB','action'],Digit1:['kbB','start']};
   // BMP Wrestle Fest needs two buttons per player: arrows player . = B, / = A; WASD player Q or Z = B, Space or X = A
   const WR_KEYS={Period:['kbA','wb'],ShiftRight:['kbA','wb'],Slash:['kbA','wa'],Numpad0:['kbA','wa'],ControlRight:['kbA','wa'],
     KeyQ:['kbB','wb'],KeyZ:['kbB','wb'],ShiftLeft:['kbB','wb'],Space:['kbB','wa'],KeyX:['kbB','wa'],KeyE:['kbB','wa'],ControlLeft:['kbB','wa'],AltLeft:['kbB','wa']};
@@ -1795,7 +1817,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     if((coop||duel) && P.length===2 && P[0].src && P[1].src && state!=='CHARSEL'){
       for(const p of P){ const h=p.raw||{}; p.edge=pNav(p,dt); p.edge.pause=!!(h.pause && !(p.nav.prevPause)); p.nav.prevPause=!!h.pause; }
       if(MENU_LOCK.includes(state)){
-        const owner=state==='PAUSED' && pausedBy ? pausedBy : P[0];
+        const owner=state==='PAUSED' && pausedBy ? pausedBy : state==='ENTRY' && textEntry && textEntry.who===1 ? P[1] : P[0];
         for(const b of ['up','down','left','right','action','back','start']){ pressed[b]=!!owner.edge[b]; rep[b]=!!owner.edge[b]; }
       }
     }
@@ -2818,7 +2840,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       (coop?`<div><span class="keycap">TEAM</span><span>${coopKbNote}${conf?`<b style="color:#ff6a4a">1P ${escapeHtml(P[0].hero.name)}</b> &amp; <b style="color:#6aa8ff">2P ${escapeHtml(P[1].hero.name)}</b>, each on your own controller. `:''}You share ${maxLives()} hearts &mdash; anyone's mistake costs the team!</span></div>`:'');
     $('ctrlGo').textContent=conf||padTeam?'PRESS A TO START':touch?'PRESS A TO START':'PRESS SPACE TO START';
     demoCtx=crispCtx($('ctrlDemo'));
-    state='CONTROLS'; ctrlT=0; show('ctrlScreen');
+    state='CONTROLS'; ctrlT=0; $('ctrlGo').style.visibility='hidden'; show('ctrlScreen');
   }
   function lightKeys(dir, act){
     document.querySelectorAll('#ctrlPad [data-k]').forEach(k=>k.classList.toggle('lit', k.dataset.k===dir || (act && k.dataset.k==='act')));
@@ -2869,12 +2891,14 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     c.fillStyle='#0d0b08'; c.fillText(cap,4,Hh-3); c.fillStyle=ph<1.8?(Math.floor(t*4)%2?'#ff6a4a':'#fff3c4'):'#fff3c4'; c.fillText(cap,3,Hh-4);
     lightKeys(dir==='left'?'left':dir, act);
   }
+  const CTRL_READ=7;   // seconds the HOW TO PLAY screen stays up before PRESS A TO START appears
   function updateControls(dt){
     ctrlT+=dt; drawDemo(ctrlT);
-    if(ctrlT>0.6 && (pressed.action||pressed.start)){ sfx.go(); lightKeys(null,false); startGame(0); }
+    $('ctrlGo').style.visibility=ctrlT>=CTRL_READ?'visible':'hidden';   // read the instructions first
+    if(ctrlT>=CTRL_READ && (pressed.action||pressed.start)){ sfx.go(); lightKeys(null,false); startGame(0); }
     else if(pressed.back){ sfx.select(); openCharSelect(); }
   }
-  $('ctrlScreen').addEventListener('click', ()=>{ if(state==='CONTROLS' && ctrlT>0.6){ sfx.go(); startGame(0); } });
+  $('ctrlScreen').addEventListener('click', ()=>{ if(state==='CONTROLS' && ctrlT>=CTRL_READ){ sfx.go(); startGame(0); } });
   function openDiff(){
     state='DIFF'; show('diffScreen');
     menuFocus=['easy','medium','hard'].indexOf(runDiff); refreshFocus();
@@ -3099,7 +3123,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
         if(j!==p.cs.idx){ p.cs.idx=j; sfx.move(); changed=true; }
         if(m.action||m.start){ coopActivate(p); changed=true; if(state!=='CHARSEL') return; }
         else if(m.back){
-          if(P.every(q=>!q.cs.ready)){ sfx.select(); if(duel) duelBack(); else openPlayers(); return; }
+          if(P.every(q=>!q.cs.ready)){ sfx.select(); if(duel) duelBack(); else goTitle(); return; }   // nobody picked: B = main menu
         }
       } else if(m.back){ p.cs.ready=false; if(p.cs.idx<0) p.cs.idx=csNav()[0]; sfx.select(); changed=true; }   // B changes your mind
     }
@@ -3108,6 +3132,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   }
   function updateCharSelect(dt){
     if(coop) return updateCoopSelect(dt);
+    if(csPicked && pressed.back && !duel){ csPicked=0; sfx.select(); renderCharSel(); return; }   // B: un-pick
     if(csPicked){ csPicked-=dt; if(csPicked<=0){ csPicked=0;
       if(coop && csPhase===1){ csPhase=2; openCharSelect(); return; }
       if(coop){ HERO=P[0].hero; resolveSources(); }
@@ -3131,7 +3156,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     else if(pressed.back){
       if(coop && csPhase===2){ sfx.select(); csPhase=1; HERO=P[0].hero; openCharSelect(); }
       else if(duel){ duelBack(); }
-      else if(settings.mode==='show') openPlayers(); else openDiff(); }
+      else { sfx.select(); goTitle(); } }   // B: back out to the main menu
   }
 
 
@@ -3192,7 +3217,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     briefT=0; drawBriefDemo(0); $('briefBar').style.width='0%';
     state='BRIEFING';
     show('briefScreen');
-    Snd.play(lvl.type);
+    Snd.play(siteSong(lvl.type));
   }
   function updateBrief(dt){
     briefT+=dt; drawBriefDemo(briefT);
@@ -3314,10 +3339,17 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       state='COUNTDOWN'; countT=2.4; lastCount=0;
     }
   }
+  function trackLabel(){ const b=$('pauseTrackBtn'); b.textContent='MUSIC: '+MUSIC_THEMES[musicTheme].name; b.style.display=wrestle||duel?'none':''; }
+  function nextMusicTheme(){   // pause menu: cycle the site music; switches right away so you hear it
+    musicTheme=(musicTheme+1)%MUSIC_THEMES.length;
+    try{ localStorage.setItem('eh_music_theme', musicTheme); }catch(e){}
+    trackLabel();
+    if(!wrestle && !duel && LEVELS[levelIdx]) Snd.play(siteSong(LEVELS[levelIdx].type));
+  }
   function pauseGame(){
     if(state!=='PLAYING' && state!=='COUNTDOWN') return;
     preAdmin={state};
-    state='PAUSED'; show('pauseScreen');
+    state='PAUSED'; trackLabel(); show('pauseScreen');
     Snd.setTempo(1);
   }
   function resumeGame(){
@@ -3556,6 +3588,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       case 'boardDiv': setBoardDiv(el.dataset.d); break;
       case 'site': qaMode=true; startGame(parseInt(el.dataset.site,10)); break;
       case 'sound': toggleSound(); break;
+      case 'track': nextMusicTheme(); break;
       case 'toggle': settings[el.dataset.key]=!settings[el.dataset.key]; saveSettings(); applySettings(); break;
       case 'mode': settings.mode=settings.mode==='show'?'public':'show'; saveSettings(); applySettings(); refreshTitleScores(); break;
       case 'pinChange': openPin('set'); break;
@@ -4394,11 +4427,11 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
   let textEntry=null;
   // Earlier steps of the current save (name -> company ...), so B on an empty entry can step back through them.
   let teStack=[];
-  function openTextEntry(label,step,maxLen,onDone){
+  function openTextEntry(label,step,maxLen,onDone,who=0){   // who: which player's controller types it (2P)
     if(state!=='ENTRY') teStack=[];   // a new save starts from the results screen
     const chars=new Array(maxLen).fill(TE_SPACE);
     chars[0]=0;
-    textEntry={label,step,maxLen,chars,cursor:0,onDone};
+    textEntry={label,step,maxLen,chars,cursor:0,onDone,who};
     showTextEntry();
   }
   function showTextEntry(){
@@ -4511,7 +4544,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
       };
       openTextEntry('1P: ENTER NAME',`STEP 1 OF ${n}`,10,n1=>
         openTextEntry('2P: ENTER NAME',`STEP 2 OF ${n}`,10,n2=>
-          pub ? finish(n1,n2,'') : openTextEntry('ENTER COMPANY','STEP 3 OF 3',12,c=>finish(n1,n2,c))));
+          pub ? finish(n1,n2,'') : openTextEntry('ENTER COMPANY','STEP 3 OF 3',12,c=>finish(n1,n2,c)), 1));   // only 2P's controller types 2P's name
       return;
     }
     if(settings.mode==='public'){              // public board: names only
@@ -6586,7 +6619,7 @@ const WRESTLE_SRC = {"hogan": {"block": [{"src": "data:image/webp;base64,UklGRhY
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaSave(){ startSaveFlow(); }, get te(){ return textEntry && {label:textEntry.label, who:textEntry.who, chars:textEntry.chars.join(','), cursor:textEntry.cursor}; }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
   };
