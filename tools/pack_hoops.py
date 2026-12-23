@@ -162,6 +162,19 @@ def grid_items(name, width, merge=6):
             res.append({"src": b64(im), "w": round(im.width / 4, 2), "h": round(im.height / 4, 2)})
     return res
 
+def arena_no_hoop():
+    """the arena with its painted rim and net taken out (the game draws its own hoop, so it can animate)"""
+    import cv2
+    a = np.asarray(Image.open(H / "basketball_arena.png").convert("RGB")).copy()
+    X0, Y0 = 560, 180                       # crop origin of the hoop area (coords below are from here)
+    c = a[Y0:Y0 + 160, X0:X0 + 160]
+    for y in range(49, 62): c[y, 37:106] = c[48, 37:106]          # backboard's inner square runs on down
+    c[56:62, 38:105] = c[16:22, 38:105]                            # its bottom edge (same as the top edge)
+    for x in range(36, 108): c[62:82, x] = c[62:82, 24]           # the board's bottom edge and the shadow under it
+    m = np.zeros(a.shape[:2], np.uint8); m[Y0 + 82:Y0 + 124, X0 + 36:X0 + 108] = 255   # the net hung over the wall below
+    a = cv2.inpaint(np.ascontiguousarray(a), m, 6, cv2.INPAINT_TELEA)
+    return Image.fromarray(a)
+
 def main():
     out = {}
     for who in ("mike", "obama"):
@@ -179,7 +192,7 @@ def main():
     out["ball"], out["money"] = balls[:4], balls[4:8]
     out["net"] = grid_items("hoop_net.png", 14, merge=3)
     out["rack"] = single("basketball_rack.png", 26)
-    ar = Image.open(H / "basketball_arena.png").convert("RGB").resize((1024, 1024), Image.LANCZOS)
+    ar = arena_no_hoop().resize((1024, 1024), Image.LANCZOS)
     out["arena"] = b64(ar, 86)
     js = "// 3PT Showdown art (tools/pack_hoops.py)\nconst HOOPS_SRC = " + json.dumps(out, separators=(",", ":")) + ";\n"
     (root / "src" / "hoops_sprites.js").write_text(js)

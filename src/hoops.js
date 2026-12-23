@@ -21,15 +21,19 @@
   }
   // shooting spots (feet), the view of him from behind half court, and where that spot's rack stands
   const HP_SPOTS=[
-    {x:22, y:112, view:'side',            rx:24,  ry:126},
-    {x:52, y:146, view:'threequarter',    rx:30,  ry:154},
-    {x:128,y:166, view:'behind',          rx:102, ry:172},
-    {x:204,y:146, view:'threequarter_l',  rx:226, ry:154},
-    {x:234,y:112, view:'side_l',          rx:232, ry:126}];
-  const HP_RIM={x:128, y:47, r:5.5}, HP_FLOOR=84;
+    {x:22, y:112, view:'side',            rx:22,  ry:134},
+    {x:52, y:146, view:'threequarter',    rx:34,  ry:174},
+    {x:128,y:166, view:'behind',          rx:97,  ry:172},
+    {x:204,y:146, view:'threequarter_l',  rx:222, ry:174},
+    {x:234,y:112, view:'side_l',          rx:234, ry:134}];
+  const HP_RIM={x:128, y:48.5, r:5.5}, HP_FLOOR=84;   // rim centre; the hoop sprite is drawn from HP_RIM.y-2 (the arena art has no hoop)
+  const HP_RACK=1.45, HP_RACK_BALL=7;   // rack drawn bigger than the art's 26 px so its balls match the one in his hands
   const HP_TURN=60, HP_SD_TURN=20;            // seconds: a turn, a sudden-death rack
   const HP_DIP=0.09, HP_AIR=0.62, HP_APEX=0.31, HP_LAND=0.13, HP_GRAB=0.17, HP_WALK=0.72;
-  const HP_PERFECT=0.05, HP_GOOD=0.1, HP_OK=0.16;   // seconds off the top of the jump
+  const HP_PERFECT=0.022, HP_GOOD=0.05, HP_OK=0.085;   // seconds off the top of the jump
+  // every jump is a little quicker or slower (so it can't be shot on rhythm alone: watch the meter);
+  // the money ball's window is tighter still
+  const hpJump=money=>{ const air=0.5+Math.random()*0.16; return {air, apex:air/2, win:money?0.8:1}; };
   const hpScale=y=>1.0+clamp((y-112)/54,0,1)*0.14;   // nearer the camera = a bit bigger
   const hpSnd={
     swish:()=>{ Snd.noise(0.18,{gain:0.12,filter:'bandpass',freq:3200}); setTimeout(()=>Snd.noise(0.5,{gain:0.07,freq:1400}),120); },
@@ -46,7 +50,7 @@
     hp={phase:'intro', page:0, t:0, ready:[false,false], prev:[{},{}],
       order:[0,1,0,1], turnIdx:0, sd:0,                       // whose turn, in order; sudden-death racks played
       pts:[[],[]],                                          // points per turn, per player
-      res:null, racks:null, sh:null, balls:[], timer:HP_TURN, endT:0, react:[null,null], winner:null, winT:0};
+      res:null, racks:null, sh:null, balls:[], netT:-1, timer:HP_TURN, endT:0, react:[null,null], winner:null, winT:0};
     P.forEach(p=>{ p.lives=1; p.inv=0; p.out=false; p.ai=null; });
     score=0; lives=0;
     hideAll(); state='PLAYING';
@@ -68,7 +72,7 @@
     hp.racks=sd?[0,0,5,0,0]:[5,5,5,5,5];
     hp.res=[]; hp.balls=[]; hp.react=[null,null];
     const s0=sd?2:0, sp=HP_SPOTS[s0];
-    hp.sh={spot:s0, st:'ready', t:0, x:sp.x, y:sp.y, holding:false, idx:0, rel:false, relT:0, lastSpot:sd?2:4};
+    hp.sh={spot:s0, st:'ready', t:0, x:sp.x, y:sp.y, holding:false, idx:0, rel:false, relT:0, lastSpot:sd?2:4, air:0.58, apex:0.29, win:1};
     hp.phase='turnIntro'; hp.t=0;
     const round=sd?'SUDDEN DEATH':`ROUND ${hp.turnIdx<2?1:2}`;
     hpBan(`${round}\n${pTagI(i)} ${P[i].hero.name}`,'info',1.6);
@@ -102,20 +106,20 @@
     const st=sh.st, t=sh.t;
     if(st==='walk') return null;
     if(st==='grab'||st==='dip') return 2;
-    if(st==='air') return sh.rel ? (t-sh.relT<0.12?5:6) : (t<0.16?3:4);
+    if(st==='air') return sh.rel ? (t-sh.relT<0.12?5:6) : (t<sh.air*0.26?3:4);
     if(st==='land') return 7;
     return 1;   // ready / idle / done: standing, ball in his hands
   }
   function hpRelease(auto){
     const sh=hp.sh, sp=HP_SPOTS[sh.spot], f=HP_IMG[hpWho(hp.cur)][sp.view][4], s=hpScale(sh.y);
-    const off=sh.t-HP_APEX, a=Math.abs(off);
+    const off=sh.t-sh.apex, a=Math.abs(off)/sh.win;
     const q=auto?'bad':a<=HP_PERFECT?'perfect':a<=HP_GOOD?'good':a<=HP_OK?'ok':'bad';
     const r=Math.random();
     let out;
     if(q==='perfect') out='swish';
-    else if(q==='good') out=r<0.3?'swish':r<0.8?'rimin':'rimout';
-    else if(q==='ok') out=r<0.4?'rimin':'rimout';
-    else out=r<0.08?'rimin':(off<0?'short':'long');
+    else if(q==='good') out=r<0.15?'swish':r<0.45?'rimin':'rimout';
+    else if(q==='ok') out=r<0.2?'rimin':'rimout';
+    else out=r<0.03?'rimin':(off<0?'short':'long');
     sh.rel=true; sh.relT=sh.t; sh.holding=false;
     const sx=sh.x+(f.bx||0)*s, sy=sh.y+(f.by||-40)*s;
     const side=(Math.random()<0.5?-1:1);
@@ -124,7 +128,7 @@
     const dist=Math.hypot(tx-sx, ty-sy);
     const res={made:out==='swish'||out==='rimin', money:sh.idx===4, done:false}; hp.res.push(res);
     hp.balls.push({r:res, out, money:sh.idx===4, x:sx, y:sy, x0:sx, y0:sy, x1:tx, y1:ty, side, u:0, dur:0.72+dist/420, arc:30+dist*0.18, ph:'fly', t:0,
-      size0:(f.br||3.6)*2*s, vx:0, vy:0, bounces:0, spin:Math.random()*4, alpha:1, net:-1});
+      size0:(f.br||3.6)*2*s, vx:0, vy:0, bounces:0, spin:Math.random()*4, alpha:1, });
     const lab={perfect:['PERFECT!','#7dff7a'], good:['GOOD','#ffd23a'], ok:[off<0?'EARLY':'LATE','#ff9a3a'], bad:[auto?'TOO LATE!':off<0?'TOO EARLY':'TOO LATE','#ff4a3a']}[q];
     popup(clamp(sh.x,40,216), sh.y-50*s, lab[0], lab[1]);
     Snd.tone(q==='perfect'?880:q==='bad'?220:520,0.06,{type:'square',gain:0.04});
@@ -142,11 +146,11 @@
         if(timeUp){ sh.st='done'; break; }
         if(e.a){ sh.st='dip'; sh.t=0; }
         break;
-      case 'dip': if(sh.t>=HP_DIP){ sh.st='air'; sh.t=0; sh.rel=false; hpSnd.jump(); } break;
+      case 'dip': if(sh.t>=HP_DIP){ sh.st='air'; sh.t=0; sh.rel=false; Object.assign(sh, hpJump(sh.idx===4)); hpSnd.jump(); } break;
       case 'air':
         if(!sh.rel && e.a) hpRelease(false);
-        if(!sh.rel && sh.t>=HP_AIR-0.04) hpRelease(true);
-        if(sh.t>=HP_AIR){ sh.st='land'; sh.t=0; }
+        if(!sh.rel && sh.t>=sh.air-0.04) hpRelease(true);
+        if(sh.t>=sh.air){ sh.st='land'; sh.t=0; }
         break;
       case 'land':
         if(sh.t>=HP_LAND){
@@ -168,7 +172,7 @@
   }
   // ---------- the ball ----------
   function hpScore(b){
-    b.r.done=true;
+    b.r.done=true; hp.netT=0;
     const pts=b.money?2:1;
     popup(HP_RIM.x, HP_RIM.y-12, '+'+pts, b.money?'#7fd0ff':'#ffd23a');
     hpSnd.swish(); if(b.money) hpSnd.money();
@@ -183,7 +187,7 @@
         b.x=b.x0+(b.x1-b.x0)*b.u; b.y=b.y0+(b.y1-b.y0)*b.u-b.arc*4*b.u*(1-b.u);
         if(b.u>=1){
           b.t=0;
-          if(b.out==='swish'){ b.ph='drop'; b.net=0; hpScore(b); }
+          if(b.out==='swish'){ b.ph='drop'; hpScore(b); }
           else if(b.out==='rimin'){ b.ph='roll'; hpSnd.rim(); }
           else if(b.out==='rimout'){ b.ph='loose'; b.vx=b.side*(28+Math.random()*20); b.vy=-38-Math.random()*20; hpSnd.rim(); }
           else if(b.out==='long'){ b.ph='loose'; b.vx=(Math.random()-0.5)*30; b.vy=8; hpSnd.board(); }
@@ -192,9 +196,9 @@
       } else if(b.ph==='roll'){   // on the rim: a little hop, then in
         const u=Math.min(1,b.t/0.32);
         b.x=HP_RIM.x+(b.x1-HP_RIM.x)*(1-u); b.y=HP_RIM.y-6*Math.sin(Math.PI*u);
-        if(u>=1){ b.ph='drop'; b.t=0; b.net=0; hpScore(b); }
+        if(u>=1){ b.ph='drop'; b.t=0; hpScore(b); }
       } else if(b.ph==='drop'){   // through the net, then down to the floor
-        b.y+=dt*(30+b.t*120); b.net=b.t;
+        b.y+=dt*(30+b.t*120);
         if(b.y>HP_RIM.y+12){ b.ph='loose'; b.vx=(Math.random()-0.5)*16; b.vy=40; b.t=0; }
       } else if(b.ph==='loose'){
         b.vy+=260*dt; b.x+=b.vx*dt; b.y+=b.vy*dt;
@@ -216,13 +220,13 @@
       if(c.wait<=0) c.wait=[0.45,0.28,0.16][L]+Math.random()*0.25;
       c.wait-=dt; if(c.wait<=0){ cpuHeld.action=true; c.aim=null; }
     } else if(sh.st==='air' && !sh.rel){
-      if(c.aim==null){ const sd=[0.11,0.075,0.05][L]; let g=0; for(let k=0;k<3;k++) g+=Math.random()*2-1; c.aim=HP_APEX+g*sd*0.58*1.7; }
+      if(c.aim==null){ const sd=[0.075,0.05,0.033][L]; let g=0; for(let k=0;k<3;k++) g+=Math.random()*2-1; c.aim=sh.apex+g*sd*0.58*1.7; }
       if(sh.t>=c.aim) cpuHeld.action=true;
     }
   }
   // ---------- update ----------
   function updateHoops(dt){
-    hp.t+=dt;
+    hp.t+=dt; if(hp.netT>=0) hp.netT+=dt;
     if(P.some(p=>p.cpu)) hpCpu(dt);
     const ins=[hpIn(0), hpIn(1)];
     for(const r of hp.react) if(r) r.t-=dt;
@@ -267,11 +271,11 @@
     if(a<1) ctx.globalAlpha=1;
   }
   function hpDrawRack(i){
-    const sp=HP_SPOTS[i], r=HP_IMG.rack, s=hpScale(sp.ry), w=r.w*s, h=r.h*s;
+    const sp=HP_SPOTS[i], r=HP_IMG.rack, s=hpScale(sp.ry)*HP_RACK, w=r.w*s, h=r.h*s;
     ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(sp.rx, sp.ry, w*0.5, 2, 0, 0, Math.PI*2); ctx.fill();
     if(imgReady(r.img)) ctx.drawImage(r.img, sp.rx-w/2, sp.ry-h, w, h);
-    const n=hp.racks?hp.racks[i]:5, d=4.6*s;
-    for(let k=5-n;k<5;k++) hpDrawBall(sp.rx-w/2+w*(0.14+k*0.18), sp.ry-h+d*0.2, d, k===4, k);
+    const n=hp.racks?hp.racks[i]:5, d=HP_RACK_BALL*hpScale(sp.ry);
+    for(let k=5-n;k<5;k++) hpDrawBall(sp.rx-w/2+w*(0.14+k*0.18), sp.ry-h+d*0.05, d, k===4, k);
   }
   function hpDrawShooter(){
     const sh=hp.sh, i=hp.cur, who=hpWho(i), A=HP_IMG[who], s=hpScale(sh.y);
@@ -284,22 +288,22 @@
     const hold=sh.holding || sh.st==='dip' || (sh.st==='air'&&!sh.rel);
     if(hold && sh.idx===4 && f && f.br) hpDrawBall(sh.x+f.bx*s, sh.y+f.by*s, f.br*2.15*s, true, 0);
     if(sh.st==='grab' && hp.racks){   // the ball comes up off the rack into his hands
-      const sp=HP_SPOTS[sh.spot], u=Math.min(1,sh.t/HP_GRAB), r=HP_IMG.rack, rs=hpScale(sp.ry);
+      const sp=HP_SPOTS[sh.spot], u=Math.min(1,sh.t/HP_GRAB), r=HP_IMG.rack, rs=hpScale(sp.ry)*HP_RACK, d0=HP_RACK_BALL*hpScale(sp.ry);
       const n=hp.racks[sh.spot], k=5-n, bx0=sp.rx-r.w*rs/2+r.w*rs*(0.14+k*0.18), by0=sp.ry-r.h*rs;
       const f2=A[view][2], tx=sh.x+(f2.bx||0)*s, ty=sh.y+(f2.by||-20)*s;
-      if(u<0.95) hpDrawBall(bx0+(tx-bx0)*u, by0+(ty-by0)*u-6*Math.sin(Math.PI*u), 4.6*s+(f2.br*2*s-4.6*s)*u, k===4, k);
+      if(u<0.95) hpDrawBall(bx0+(tx-bx0)*u, by0+(ty-by0)*u-6*Math.sin(Math.PI*u), d0+(f2.br*2.15*s-d0)*u, k===4, k);
     }
   }
   function hpDrawMeter(){
     const sh=hp.sh; if(!(sh.st==='air'||sh.st==='dip') || P[hp.cur].cpu && sh.rel) return;
-    const right=sh.spot<3, s=hpScale(sh.y), x=Math.round(sh.x+(right?13:-18)*s), y0=Math.round(sh.y-46*s), H=30;
+    const right=sh.spot<3, s=hpScale(sh.y), x=Math.round(sh.x+(right?13:-18)*s), y0=Math.round(sh.y-46*s), H=36;
     ctx.fillStyle='#0d0b08'; ctx.fillRect(x-1,y0-1,6,H+2);
     ctx.fillStyle='#8a1a10'; ctx.fillRect(x,y0,4,H);
-    const yAt=dt=>Math.round(H*(1-Math.sin(Math.PI*(HP_APEX+dt)/HP_AIR)));   // bar height for a moment dt off the top
+    const yAt=dt=>Math.round(H*dt*sh.win/sh.apex);   // the marker runs straight up to the top and back down   // bar height for a moment dt off the top
     ctx.fillStyle='#e8a823'; ctx.fillRect(x, y0, 4, Math.max(2,yAt(HP_OK)));
     ctx.fillStyle='#ffd23a'; ctx.fillRect(x, y0, 4, Math.max(2,yAt(HP_GOOD)));
     ctx.fillStyle='#3adf4a'; ctx.fillRect(x, y0, 4, Math.max(2,yAt(HP_PERFECT)));
-    const t=sh.st==='dip'?0:(sh.rel?sh.relT:sh.t), m=Math.sin(Math.PI*clamp(t/HP_AIR,0,1));
+    const t=sh.st==='dip'?0:(sh.rel?sh.relT:sh.t), m=clamp(1-Math.abs(t-sh.apex)/sh.apex,0,1);
     const my=y0+Math.round(H*(1-m));
     ctx.fillStyle='#fff'; ctx.fillRect(x-2, my-1, 8, 2);
     ctx.fillStyle='#0d0b08'; ctx.fillRect(x-3, my-1, 1, 2); ctx.fillRect(x+6, my-1, 1, 2);
@@ -313,10 +317,10 @@
       hpSpr(r?A.react[r.k]:A.idle_big, x, y, 1);
     }
   }
-  function hpDrawNet(b){   // the swish: the net art over the arena's hoop
-    const N=HP_IMG.net, k=b.net<0?0:Math.min(N.length-1, 1+Math.floor(b.net*14)), f=N[k];
+  function hpDrawHoop(){   // the rim and net (the arena art has none): still, or swishing just after a basket
+    const N=HP_IMG.net, n=hp.netT, k=n<0||n>0.45?0:Math.min(N.length-1, 1+Math.floor(n*12)), f=N[k];
     if(!f || !imgReady(f.img)) return;
-    const w=13, s=w/N[0].w; ctx.drawImage(f.img, HP_RIM.x-w/2, HP_RIM.y-1.5, f.w*s, f.h*s);
+    const w=13.6, s=w/N[0].w; ctx.drawImage(f.img, HP_RIM.x-f.w*s/2, HP_RIM.y-2, f.w*s, f.h*s);
   }
   function hpDrawResults(){
     // 5 racks x 5 balls under the court: gold = in, grey = missed, outline = still to shoot
@@ -337,13 +341,11 @@
     if(imgReady(HP_IMG.arena)) ctx.drawImage(HP_IMG.arena, 0, 0, 256, 256);
     else { ctx.fillStyle='#c8964e'; ctx.fillRect(0,0,256,240); }
     const play=hp.phase!=='intro';
-    // balls up at the hoop, then everything on the floor by depth
-    for(const b of hp.balls) if(b.ph!=='loose' || b.y<HP_FLOOR-1){
-      const d=b.size0+(HP_RIM.r*1.05-b.size0)*Math.min(1,b.ph==='fly'?b.u:1);
-      hpDrawBall(b.x, b.y, d, b.money, b.spin, b.alpha);
-      if(b.ph==='drop' || (b.net>=0 && b.net<0.45)) hpDrawNet(b);
-    }
-    for(const b of hp.balls) if(b.ph==='loose' && b.y>=HP_FLOOR-1) hpDrawBall(b.x, b.y, HP_RIM.r*1.05, b.money, b.spin, b.alpha);
+    // a ball dropping through goes behind the rim and net; balls on the way up, or bouncing off, in front
+    const ballD=b=>b.size0+(HP_RIM.r*1.05-b.size0)*Math.min(1,b.ph==='fly'?b.u:1);
+    for(const b of hp.balls) if(b.ph==='drop') hpDrawBall(b.x, b.y, ballD(b), b.money, b.spin, b.alpha);
+    hpDrawHoop();
+    for(const b of hp.balls) if(b.ph!=='drop') hpDrawBall(b.x, b.y, b.ph==='loose'?HP_RIM.r*1.05:ballD(b), b.money, b.spin, b.alpha);
     const items=[];
     if(play && hp.racks) HP_SPOTS.forEach((sp,i)=>{ if(!hpSd()||i===2) items.push({z:sp.ry, d:()=>hpDrawRack(i)}); });
     if(play && hp.sh && hp.phase!=='end') items.push({z:hp.sh.y+0.5, d:hpDrawShooter});
