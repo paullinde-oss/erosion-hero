@@ -396,14 +396,14 @@
   .admin-row{ display:flex; align-items:center; justify-content:space-between; gap:calc(var(--u)*6); }
   .admin-row > span{ font-size:calc(var(--u)*6); color:var(--muted); }
   /* compact so every row (plus the title and CLOSE) fits on one screen */
-  #adminScreen .panel{ padding-top:calc(var(--u)*6); padding-bottom:calc(var(--u)*6); }
-  #adminScreen h2{ margin:0 0 calc(var(--u)*4); font-size:calc(var(--u)*10); }
-  #adminScreen .admin-grid{ gap:calc(var(--u)*3); }
-  #adminScreen .admin-row > span{ font-size:calc(var(--u)*5); }
-  #adminScreen .menu{ margin-top:calc(var(--u)*4); }
+  #adminScreen .panel, #miniScreen .panel{ padding-top:calc(var(--u)*6); padding-bottom:calc(var(--u)*6); }
+  #adminScreen h2, #miniScreen h2{ margin:0 0 calc(var(--u)*4); font-size:calc(var(--u)*10); }
+  #adminScreen .admin-grid, #miniScreen .admin-grid{ gap:calc(var(--u)*3); }
+  #adminScreen .admin-row > span, #miniScreen .admin-row > span{ font-size:calc(var(--u)*5); }
+  #adminScreen .menu, #miniScreen .menu{ margin-top:calc(var(--u)*4); }
   #adminScreen .admin-row .menu{ margin-top:0; }
-  #adminScreen .btn{ min-width:0; font-size:calc(var(--u)*5); padding:calc(var(--u)*2.5) calc(var(--u)*4); }
-  #adminScreen .btn.focus::before{ display:none; }
+  #adminScreen .btn, #miniScreen .btn{ min-width:0; font-size:calc(var(--u)*5); padding:calc(var(--u)*2.5) calc(var(--u)*4); }
+  #adminScreen .btn.focus::before, #miniScreen .btn.focus::before{ display:none; }
 
   /* ---------- Character select (arcade fighter style) ---------- */
   #charScreen{ background:linear-gradient(180deg,#14206b 0%,#1d2f8a 55%,#101a55 100%); justify-content:flex-start; padding:calc(var(--u)*8); gap:calc(var(--u)*4); }
@@ -819,14 +819,14 @@
   <!-- MINI GAMES (operator menu): pick a game, then a CPU level (or 2 players), then heroes.
        To add a game: a button here + an entry in MINI_GAMES (script) -->
   <div class="overlay dim hidden" id="miniScreen">
-    <div class="panel hazard diff-panel">
+    <div class="panel">
       <h2>MINI GAMES</h2>
-      <div class="menu">
-        <button class="btn diff-btn" data-act="miniGame" data-g="stakes"><b>STAKES ONLY</b><span>Throw stakes &middot; dodge traffic</span></button>
-        <button class="btn diff-btn" data-act="miniGame" data-g="wrestle"><b>BMP WRESTLE FEST</b><span>Hogan vs Brett in the ring</span></button>
-        <button class="btn diff-btn" data-act="miniGame" data-g="golf"><b>BMP OPEN</b><span>18 holes &middot; Tiger vs Happy</span></button>
+      <div class="admin-grid">
+        <div class="admin-row"><span>STAKES ONLY</span><button class="btn" data-act="miniGame" data-g="stakes">PLAY</button></div>
+        <div class="admin-row"><span>BMP WRESTLE FEST</span><button class="btn" data-act="miniGame" data-g="wrestle">PLAY</button></div>
+        <div class="admin-row"><span>BMP OPEN (GOLF)</span><button class="btn" data-act="miniGame" data-g="golf">PLAY</button></div>
       </div>
-      <div class="cs-help"><b>A</b> SELECT &middot; <b>B</b> BACK</div>
+      <div class="menu"><button class="btn" data-act="miniBack">BACK</button></div>
     </div>
   </div>
   <div class="overlay dim hidden" id="miniDiffScreen">
@@ -3646,6 +3646,7 @@
       case 'statsNext': statsDone(); break;
       case 'restart': if(duel) startDuel(); else startGame(0); break;
       case 'minis': mini=null; openMini(); break;
+      case 'miniBack': mini=null; hideAll(); openAdmin({state:'TITLE'}); break;
       case 'miniGame': mini={game:el.dataset.g, level:'medium'}; openMiniDiff(); break;
       case 'miniDiff': mini.level=el.dataset.d==='2p'?null:el.dataset.d; openMiniHeroes(); break;
       case 'editBoard': openEditBoard(); break;
