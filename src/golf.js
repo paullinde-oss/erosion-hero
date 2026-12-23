@@ -645,21 +645,20 @@
         break;
       }
       case 'meter': {
-        const {e}=gfIn(gf.turn), M=gf.meter, v=1/(1.05*GF_SPEED[pl.set.speed].m);
+        const {e}=gfIn(gf.turn), M=gf.meter, v=1/(1.5*GF_SPEED[pl.set.speed].m);   // ~1.5 s to fill at MEDIUM
         if(M.st===1){
           M.u+=v*dt;
           if(e.a || M.u>=1){ M.power=Math.min(1,M.u); M.u=Math.min(1,M.u); M.st=2; gfSnd.tick(); }
         } else {
-          M.u-=v*1.25*dt;
+          M.u-=v*1.05*dt;
           if(e.a || M.u<=-0.08){ M.acc=Math.max(-0.08,M.u); M.st=3;
             gfHit(M.power, clamp(-M.acc/0.035,-3,3)*(Math.abs(M.acc)<0.012?0:1));   // early = hook (left), late = slice (right)
-            gf.phase='swing'; gf.t=0; gf.swingT=0; gfSnd.swing(); }
+            gf.shotTee=pl.lie===1; gf.phase='swing'; gf.t=0; gf.swingT=0; gfSnd.swing(); }
         }
         break;
       }
-      case 'swing': {
-        const fr=gfSwingFrames(pl), dur=fr.drive?0.12:0.08;
-        if(gf.t>=dur*(fr.impact-fr.start)){ gf.phase='flight'; gfSnd.hit(); }
+      case 'swing': {     // the meter already took the club back and brought it down: this is contact
+        if(gf.t>=0.05){ gf.phase='flight'; gfSnd.hit(); }
         break;
       }
       case 'flight': gfUpdateFlight(dt); break;
@@ -811,36 +810,63 @@
     }
     add(H.pin.x,H.pin.y,3.2,GF_IMG.flag[Math.floor(gameTime*4)%3],10);
     // the other ball(s) still in play
-    for(const pl of gf.pl) if(!pl.done && pl.i!==gf.turn){ const p=gfProj(pl.x,pl.y); if(p) list.push({d:p.d, ball:true, x:p.x, y:p.y, r:Math.max(1,0.06*p.k), col:TAG_COL[pl.i]}); }
+    // (not one that hasn't been hit yet: it's still in his pocket, not sitting on the same tee)
+    for(const pl of gf.pl) if(!pl.done && pl.i!==gf.turn && pl.strokes>0){ const p=gfProj(pl.x,pl.y); if(p) list.push({d:p.d, ball:true, x:p.x, y:p.y, r:Math.max(1,0.06*p.k), col:TAG_COL[pl.i]}); }
     list.sort((a,b)=>b.d-a.d);
     for(const o of list){
-      if(o.ball){ ctx.fillStyle='#fff'; ctx.fillRect(o.x-o.r, o.y-o.r*2, o.r*2, o.r*2); ctx.fillStyle=o.col; ctx.fillRect(o.x-1,o.y-o.r*2-4,2,2); continue; }
+      if(o.ball){ gfBallAt(o.x, o.y, o.r/2.5, true, false); ctx.fillStyle=o.col; ctx.fillRect(o.x-1,o.y-o.r*2-4,2,2); continue; }
       if(imgReady(o.f.img)) ctx.drawImage(o.f.img, o.x-o.w/2, o.y-o.h, o.w, o.h);
     }
   }
-  function gfSwingFrames(pl){
-    const id=pl.hero.id, G=GF_IMG[id], drive=id==='happy' && pl.club===0;
-    return drive?{fr:G.drive, impact:4, start:0, drive:true}:{fr:G.swing, impact:3, start:2, drive:false};
+  // the swing follows the meter: filling the power bar takes the club back, the bar coming back brings it
+  // down, the second A is contact, then the follow-through plays out. Frames per golfer (indexes into .swing):
+  // addr = over the ball, back = on the way up (last = top), down = on the way down, impact, follow.
+  const GF_SEQ={tiger:{addr:0, back:[2], down:[], impact:3, follow:[4,5]},
+                happy:{addr:0, back:[1,2], down:[1], impact:3, follow:[4,5]}};
+  function gfSwingFrame(pl){
+    const G=GF_IMG[pl.hero.id].swing, q=GF_SEQ[pl.hero.id]||GF_SEQ.happy, ph=gf.phase, M=gf.meter;
+    if(ph==='meter' && M){
+      if(M.st===1){ const n=q.back.length, i=Math.floor(clamp(M.u,0,0.999)*(n+1))-1; return G[i<0?q.addr:q.back[i]]; }
+      const top=q.back[q.back.length-1], d=clamp((M.power-M.u)/Math.max(0.05,M.power),0,1), n=q.down.length, i=Math.floor(d*(n+1))-1;
+      return G[i<0?top:q.down[i]];
+    }
+    if(ph==='swing') return G[q.impact];
+    if(['flight','roll','rest'].includes(ph)){ const t=gf.swingT||0, i=Math.min(q.follow.length-1, Math.floor((t-0.05)/0.09)); return G[i<0?q.impact:q.follow[i]]; }
+    return G[q.addr];
+  }
+  // ball (and tee, only for the tee shot) at the golfer's feet, drawn by the game rather than the art
+  function gfBallAt(x, y, k, ball, tee){
+    const r=Math.max(1, 2.5*k), th=tee?Math.max(1, 3.6*k):0;
+    if(tee){ const w=Math.max(1, Math.round(1.3*k));
+      ctx.fillStyle='#6b4a12'; ctx.fillRect(Math.round(x-w/2)-1, Math.round(y-th)-1, w+2, Math.round(th)+1);
+      ctx.fillStyle='#e8c25a'; ctx.fillRect(Math.round(x-w/2), Math.round(y-th), w, Math.round(th));
+      ctx.fillRect(Math.round(x-w*1.2), Math.round(y-th), Math.round(w*2.4), Math.max(1,Math.round(k*0.8))); }
+    else { ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(Math.round(x-r), Math.round(y-r*0.35), Math.round(r*2), Math.max(1,Math.round(r*0.6))); }
+    if(!ball) return;
+    const cy=y-th-r;
+    ctx.fillStyle='#26301f'; ctx.beginPath(); ctx.arc(x, cy, r+0.6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f4f4ee'; ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#c9cbc2'; ctx.beginPath(); ctx.arc(x+r*0.25, cy+r*0.3, r*0.6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillRect(Math.round(x-r*0.45), Math.round(cy-r*0.55), Math.max(1,Math.round(r*0.45)), Math.max(1,Math.round(r*0.45)));
+  }
+  // a club in his hands for frames drawn without one (Tiger standing over the ball / at contact)
+  function gfClub(f, x, y, k){
+    if(!f.hand) return;
+    const hx=x+f.hand[0]*k, hy=y+f.hand[1]*k, cx=x-2.6*k, cy=y-0.6*k;
+    ctx.strokeStyle='#2a2a2a'; ctx.lineWidth=Math.max(1.2, 1.3*k); ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(cx,cy); ctx.stroke();
+    ctx.strokeStyle='#d8dcdf'; ctx.lineWidth=Math.max(0.6, 0.6*k); ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(cx,cy); ctx.stroke();
+    ctx.fillStyle='#2a2a2a'; ctx.fillRect(cx-2.6*k, cy-1.4*k, 3.8*k, 2.2*k);
+    ctx.fillStyle='#b9bec2'; ctx.fillRect(cx-2.2*k, cy-1.1*k, 3.1*k, 1.5*k);
   }
   function gfDrawGolfer(pl){
-    const sw=gfSwingFrames(pl), S=gf.shot;
-    let idx=0;
-    // before the swing: standing over the ball (an 'address' sheet when there is one), taking the club back
-    // as the power bar fills. Happy's running drive starts from his normal address too.
-    if(['aim','setup','sweep','meter'].includes(gf.phase)){
-      const G=GF_IMG[pl.hero.id], u=gf.phase==='meter'?(gf.meter.st===1?gf.meter.u:1):0;
-      const fr=G.address&&G.address.length?G.address:G.swing;
-      const back=!sw.drive && u>=0.55;
-      const f=back?G.swing[2]:(G.address&&G.address.length?fr[Math.min(fr.length-1, Math.floor(u*fr.length))]:G.swing[0]);
-      const p=gfProj(pl.x,pl.y); if(p) gfFrame(f, p.x, p.y, p.k/37.5);
-      return;
-    }
-    else if(['swing','flight','roll','rest'].includes(gf.phase)){ const dur=sw.drive?0.12:0.08, n=Math.floor((gf.swingT||0)/dur); idx=Math.min(sw.fr.length-1, sw.drive?1+n:sw.start+n); }
-    if(S && !S.putt && ['flight','roll','rest'].includes(gf.phase)){
-      const p=gfProj(S.sx,S.sy); if(p && p.d>1) gfFrame(sw.fr[idx], p.x, p.y, p.k/37.5);
-      return;
-    }
-    const p=gfProj(pl.x,pl.y); if(p) gfFrame(sw.fr[idx], p.x, p.y, p.k/37.5);
+    const S=gf.shot, ph=gf.phase, f=gfSwingFrame(pl);
+    const after=S && !S.putt && ['flight','roll','rest'].includes(ph);
+    const p=after?gfProj(S.sx,S.sy):gfProj(pl.x,pl.y); if(!p || (after && p.d<=1)) return;
+    const k=p.k/37.5, before=['aim','setup','sweep','meter','swing'].includes(ph);
+    const tee=before?pl.lie===1:after&&gf.shotTee;
+    gfFrame(f, p.x, p.y, k);
+    if(pl.hero.id==='tiger' && f && f.hand && (f===GF_IMG.tiger.swing[GF_SEQ.tiger.addr]||f===GF_IMG.tiger.swing[GF_SEQ.tiger.impact])) gfClub(f, p.x, p.y, k);
+    if(before||tee) gfBallAt(p.x, p.y, k, before, tee);
   }
   function gfDrawBall3D(){
     const S=gf.shot; if(!S || S.putt) return;
@@ -922,7 +948,7 @@
   }
   function gfSetupPanel(pl){
     const s=pl.set, x=56, y=92;
-    gfBox(x,y,144,72);
+    gfBox(x,y,144,88);
     const rows=[['SWING',GF_SPEED[s.speed].name],['SPIN',GF_SPIN[s.spin]],['HEIGHT',GF_TRAJ[s.traj].name]];
     rows.forEach(([k,v],i)=>{
       const yy=y+8+i*18, on=gf.row===i;
@@ -930,9 +956,10 @@
       text(k, x+6, yy, {color:on?'#ffd23a':'#c9c0a8'}); text(`${on?'< ':''}${v}${on?' >':''}`, x+138, yy, {align:'right', color:'#fff'});
     });
     // spin ball with the contact point
-    const sb=GF_IMG.spin; if(imgReady(sb)) ctx.drawImage(sb, x+58, y+24, 14, 14);
-    const pos=[[0,0],[0,-4],[0,4],[-4,0],[4,0]][s.spin]; ctx.fillStyle='#ff3a1a'; ctx.fillRect(x+64+pos[0], y+30+pos[1], 2, 2);
-    text('A: GO   B: BACK', 128, y+60, {align:'center', color:'#8fd0ff'});
+    const sb=GF_IMG.spin; if(imgReady(sb)) ctx.drawImage(sb, x+65, y+57, 14, 14);   // below the rows, where it covers no words
+    const pos=[[0,0],[0,-4],[0,4],[-4,0],[4,0]][s.spin]; ctx.fillStyle='#ff3a1a'; ctx.fillRect(x+71+pos[0], y+63+pos[1], 2, 2);
+    text('CONTACT', x+60, y+60, {align:'right', color:'#c9c0a8'});
+    text('A: GO   B: BACK', 128, y+76, {align:'center', color:'#8fd0ff'});
   }
   function gfMiniMap(pl){
     const H=gf.H, mp=H.map; if(!mp) return;
@@ -979,7 +1006,7 @@
     const [cx,cy]=gfPV(H.pin.x,H.pin.y), cr=Math.max(2,GF_CUP*pv.sc*1.6);
     ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx,cy,cr+1,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(cx,cy,cr,0,Math.PI*2); ctx.fill();
-    const fl=GF_IMG.flag[Math.floor(gameTime*4)%3]; if(fl && imgReady(fl.img) && !gf.close) ctx.drawImage(fl.img, cx-fl.w*0.3*0.12, cy-fl.h*0.5, fl.w*0.5, fl.h*0.5);
+    // (the flag is pulled when putting)
     // aim line
     if(gf.phase==='putt'||gf.phase==='pmeter'){
       const L=Math.min(GF_PUTT[pl.putt].d, gfPinDist(pl)+3);

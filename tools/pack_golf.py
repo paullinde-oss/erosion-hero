@@ -81,7 +81,26 @@ def crop(a, m, box, scale):
     A = q[..., 3]; rgb = np.clip(q[..., :3] * 255 / np.maximum(A[..., None], 1), 0, 255)
     return Image.fromarray(np.dstack([rgb, np.where(A > 110, 255, 0)]).astype(np.uint8), "RGBA")
 
-def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=False):
+BALL = []   # widths (logical px) of the balls taken out of the swing art
+
+def logo(a, m, box):
+    """white marks on the back of a red shirt (Tiger's back logo): white pixels with red around them, upper body"""
+    y0, x0, y1, x1 = box; sub = a[y0:y1, x0:x1].astype(int); r, g, b = sub[..., 0], sub[..., 1], sub[..., 2]
+    red = (r > 150) & (g < 90) & (b < 90); wh = (sub.min(2) > 150)
+    near = ndimage.binary_dilation(red, iterations=6)
+    band = np.zeros_like(wh); h = y1 - y0; band[int(h * 0.3):int(h * 0.52)] = True
+    hit = wh & near & band & m[y0:y1, x0:x1]
+    lab, n = ndimage.label(ndimage.binary_dilation(hit, iterations=2))
+    out = np.zeros(m.shape, bool)
+    for i, sl in enumerate(ndimage.find_objects(lab)):
+        reg = lab[sl] == i + 1
+        e = (slice(max(0, sl[0].start - 4), sl[0].stop + 4), slice(max(0, sl[1].start - 4), sl[1].stop + 4))
+        ring = ~(lab[e] == i + 1)
+        if reg.sum() < 2500 and (red[e] & ring).sum() > ring.sum() * 0.6:   # surrounded by shirt
+            out[y0:y1, x0:x1][sl] |= reg
+    return out
+
+def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=False, nologo=False, ball_dx=None):
     """frames of one sheet. logical_h: drawn height of the tallest frame (the reference size for the sheet)."""
     a, m = keyed(G / f"{name}.png")
     objs = objects(m, n, force, slots)
@@ -94,7 +113,7 @@ def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=Fa
     k = logical_h / ref                     # source px -> logical px
     s = min(1.0, k * store)                 # source px -> stored px (never upscale)
     base = max(b[2] for b in boxes) if rows == 1 else None
-    out = []; last_off = 0
+    out = []; last_off = 0; hand = None
     for b, om in objs:
         y0, x0, y1, x1 = b; mm = om[y0:y1, x0:x1]
         if anchor == "ball":                # the golf ball at his feet (frames after impact: same offset from the feet)
@@ -105,15 +124,41 @@ def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=Fa
                 h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
                 if (blab[sl] == i + 1).sum() > 100 and 0.6 < w / h < 1.6: balls.append(x0 + (sl[1].start + sl[1].stop) / 2)
             if balls: last_off = max(balls) - fx
-            ax = fx + last_off; ay = base
+            ax = fx + (last_off if ball_dx is None else ball_dx); ay = base
+            # a white glove at hip height (Tiger's frames that have no club: the game draws one from here)
+            sub = a[y0:y1, x0:x1].astype(int); gl = mm & (sub.min(2) > 205); gl[:int(mm.shape[0] * 0.5)] = False; gl[int(mm.shape[0] * 0.8):] = False
+            glab, gn = ndimage.label(gl); hand = None
+            if gn:
+                gs = ndimage.sum(gl, glab, range(1, gn + 1)); gi = int(np.argmax(gs)) + 1
+                if gs[gi - 1] > 60: gy_, gx_ = np.nonzero(glab == gi); hand = (x0 + gx_.mean() - ax, y0 + gy_.max() - ay)
+            # take the ball and tee out of the art: the game draws them (ball on a tee only for the tee shot)
+            lab2, n2 = ndimage.label(mm)
+            if n2 > 1:
+                big = 1 + int(np.argmax(ndimage.sum(mm, lab2, range(1, n2 + 1))))
+                for i, sl in enumerate(ndimage.find_objects(lab2)):
+                    if i + 1 == big: continue
+                    cxl = x0 + (sl[1].start + sl[1].stop) / 2
+                    if sl[0].start > mm.shape[0] * 0.75 and abs(cxl - (fx + last_off)) < 40:   # where the art had its ball
+                        if (lab2[sl] == i + 1).sum() > 100 and sl[0].stop < mm.shape[0] * 0.97:
+                            BALL.append((sl[1].stop - sl[1].start) * k)
+                        om = om.copy(); om[y0:y1, x0:x1][lab2 == i + 1] = False
+            if nologo:
+                L = logo(a, om, b)
+                if L.any():
+                    import cv2
+                    a = a.copy(); y0b, x0b, y1b, x1b = b
+                    sub = np.ascontiguousarray(a[y0b:y1b, x0b:x1b, ::-1]); mk = ndimage.binary_dilation(L[y0b:y1b, x0b:x1b], iterations=2).astype(np.uint8) * 255
+                    a[y0b:y1b, x0b:x1b] = cv2.inpaint(sub, mk, 7, cv2.INPAINT_TELEA)[..., ::-1]
         elif anchor == "feet":                # bottom-centre of the figure's lowest rows (the feet)
             low = mm[int(mm.shape[0] * 0.9):]; xs = np.nonzero(low.any(0))[0]
             ax = x0 + (xs.min() + xs.max()) / 2 if len(xs) else (x0 + x1) / 2
             ay = base if base is not None else y1
         else: ax, ay = (x0 + x1) / 2, y1
         im = crop(a, om, b, s)
-        out.append({"src": b64(im), "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2),
-                    "ox": round((x0 - ax) * k, 2), "oy": round((y0 - ay) * k, 2)})
+        fr = {"src": b64(im), "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2),
+              "ox": round((x0 - ax) * k, 2), "oy": round((y0 - ay) * k, 2)}
+        if anchor == "ball" and hand: fr["hand"] = [round(hand[0] * k, 2), round(hand[1] * k, 2)]
+        out.append(fr)
     print(f"{name}: {n} frames, ref {ref}px -> {logical_h} logical, stored x{s:.2f}")
     return out
 
@@ -131,9 +176,9 @@ def texture(name, size=128):
 
 out = {
     # golfers (seen from behind for full shots; side view for putts; facing the camera for reactions)
-    "tiger": {"swing": sheet("golf_tiger_swing", 6, 92, anchor="ball"), "putt": sheet("golf_tiger_putt", 4, 60),
+    "tiger": {"swing": sheet("golf_tiger_swing", 6, 92, anchor="ball", nologo=True, ball_dx=-52), "putt": sheet("golf_tiger_putt", 4, 60),
               "react": sheet("golf_tiger_react", 6, 60)},
-    "happy": {"swing": sheet("golf_happy_swing", 6, 92, anchor="ball"), "drive": sheet("golf_happy_drive", 6, 92, anchor="ball", slots=True, force=[(985, 1070, "right")]),
+    "happy": {"swing": sheet("golf_happy_swing", 6, 92, anchor="ball"),
               "side": sheet("golf_happy_drive_side", 6, 60), "putt": sheet("golf_happy_putt", 4, 60),
               "react": sheet("golf_happy_react", 6, 60)},
     "clubs": sheet("golf_clubs", 12, 22, rows=2, anchor="box"),
@@ -154,6 +199,8 @@ out = {
 for who in ("tiger", "happy"):   # optional: standing over the ball before the swing (3 frames, ball in each)
     if (G / f"golf_{who}_address.png").exists():
         out[who]["address"] = sheet(f"golf_{who}_address", 3, 92, anchor="ball")
+out["ballw"] = round(float(np.median(BALL)), 2) if BALL else 3.5
+print("ball width", out["ballw"], len(BALL))
 js = "// BMP Open golf art (tools/pack_golf.py)\nconst GOLF_SRC = " + json.dumps(out, separators=(",", ":")) + ";\n"
 (root / "src" / "golf_sprites.js").write_text(js)
 print(f"wrote src/golf_sprites.js ({len(js) / 1024:.0f} KB)")
