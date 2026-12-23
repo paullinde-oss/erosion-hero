@@ -54,16 +54,50 @@ def figures(m, min_h=150):
     return lab, sl, big
 
 def ball_of(a, m):
-    """the orange ball in his hands: centre and radius in sheet px, or None"""
+    """the orange ball in his hands: centre, radius (sheet px) and the pixels that are ball (not fingers), or None"""
     r, g, b = [a[..., k].astype(int) for k in range(3)]
-    o = m & (r > 165) & (g > 0.38 * r) & (g < 0.7 * r) & (b < 0.24 * r)
-    o = nd.binary_closing(o, iterations=4)
+    orange = m & (r > 165) & (g > 0.38 * r) & (g < 0.7 * r) & (b < 0.24 * r)
+    o = nd.binary_closing(orange, iterations=4)
     lab, n = nd.label(o)
     if not n: return None
     sizes = nd.sum(o, lab, range(1, n + 1)); k = int(np.argmax(sizes)) + 1
     if sizes[k - 1] < 900: return None
-    ys, xs = np.where(lab == k)
-    return xs.mean(), ys.mean(), (xs.max() - xs.min() + ys.max() - ys.min()) / 4
+    blob = lab == k; ys, xs = np.where(blob)
+    cx, cy, rad = xs.mean(), ys.mean(), (xs.max() - xs.min() + ys.max() - ys.min()) / 4
+    yy, xx = np.mgrid[:m.shape[0], :m.shape[1]]
+    circ = (xx - cx) ** 2 + (yy - cy) ** 2 <= (rad * 1.18) ** 2
+    lum = (r * 3 + g * 6 + b) / 10
+    orangeish = (r > 85) & (g > 0.25 * r) & (g < 0.72 * r) & (b < 0.32 * r)      # incl. the darker shaded side
+    seam = (lum < 70) & nd.binary_fill_holes(blob)                                  # the black seams inside it
+    ball = m & circ & (orangeish | seam)
+    return cx, cy, rad, ball
+
+_MT = None
+def money_tex():
+    """the money ball art (first spin frame), full size, for repainting the ball in his hands"""
+    global _MT
+    if _MT is None:
+        a, m = load("basketballs_spin.png"); lab, n = nd.label(nd.binary_dilation(m, iterations=6))
+        sl = sorted([s for s in nd.find_objects(lab) if s[0].stop - s[0].start > 20], key=lambda s: (s[0].start // 200, s[1].start))
+        s = sl[4]; t, tm = a[s].astype(float), m[s]
+        ys, xs = np.where(tm); _MT = (t[ys.min():ys.max() + 1, xs.min():xs.max() + 1], tm[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+    return _MT
+
+def to_money(ca, ball):
+    """repaint the orange ball red, white and blue, keeping the art's light and shade (fingers stay on top)"""
+    cx, cy, rad, msk = ball; tex, tm = money_tex(); th, tw = tm.shape
+    out = ca.copy().astype(float); ys, xs = np.where(msk)
+    lum = (ca[..., 0] * 0.3 + ca[..., 1] * 0.6 + ca[..., 2] * 0.1).astype(float)
+    ref = np.median(lum[msk & (lum > 70)]) if (msk & (lum > 70)).any() else 128
+    R = rad * 1.18                                   # the same circle ball_of() repaints
+    u = np.clip(((xs - cx) / (R * 2) + 0.5) * (tw - 1), 0, tw - 1).astype(int)
+    v = np.clip(((ys - cy) / (R * 2) + 0.5) * (th - 1), 0, th - 1).astype(int)
+    col = np.where(tm[v, u][:, None], tex[v, u], np.array([40, 22, 26.0]))   # off the art's edge: its dark outline
+    shade = np.clip(lum[ys, xs] / ref, 0.45, 1.25)[:, None]
+    seam = lum[ys, xs] < 70
+    col = np.where(seam[:, None], col * 0.35, col * shade)
+    out[ys, xs] = np.clip(col, 0, 255)
+    return out.astype(np.uint8)
 
 def number_box(a, m):
     """Mike's jersey number: white/black pixels with red jersey around them, in the upper body"""
@@ -93,22 +127,25 @@ def frame(a, m, spr, fx, gy, mirror=False, fixnum=False, withball=True):
     ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     ca, cm = a[y0:y1, x0:x1].copy(), m[y0:y1, x0:x1].copy()
     ball = ball_of(ca, cm) if withball else None
-    if mirror:
-        box = number_box(ca, cm) if fixnum else None
-        ca, cm = ca[:, ::-1].copy(), cm[:, ::-1].copy()
-        if box:   # flip the number back inside its own box so it reads the right way
-            bx0, by0, bx1, by1 = box; W = cm.shape[1]; mx0, mx1 = W - bx1, W - bx0
-            sa, sm = ca[by0:by1, mx0:mx1][:, ::-1].copy(), cm[by0:by1, mx0:mx1][:, ::-1].copy()
-            both = sm & cm[by0:by1, mx0:mx1]
-            reg = ca[by0:by1, mx0:mx1]; reg[both] = sa[both]
-    im = shrink(ca, cm, 4 / spr)
-    if mirror:
-        ox = (fx - x1) / spr
-    else:
-        ox = (x0 - fx) / spr
+    variants = [ca] + ([to_money(ca, ball)] if ball else [])      # [the art, the same with the money ball]
+    box = number_box(ca, cm) if (mirror and fixnum) else None
+    ims = []
+    for va in variants:
+        vm = cm
+        if mirror:
+            va, vm = va[:, ::-1].copy(), cm[:, ::-1].copy()
+            if box:   # flip the number back inside its own box so it reads the right way
+                bx0, by0, bx1, by1 = box; W = vm.shape[1]; mx0, mx1 = W - bx1, W - bx0
+                sa, sm = va[by0:by1, mx0:mx1][:, ::-1].copy(), vm[by0:by1, mx0:mx1][:, ::-1].copy()
+                both = sm & vm[by0:by1, mx0:mx1]
+                reg = va[by0:by1, mx0:mx1]; reg[both] = sa[both]
+        ims.append(shrink(va, vm, 4 / spr))
+    im = ims[0]
+    ox = (fx - x1) / spr if mirror else (x0 - fx) / spr
     d = {"src": b64(im), "w": round(im.width / 4, 2), "h": round(im.height / 4, 2), "ox": round(ox, 2), "oy": round((y0 - gy) / spr, 2)}
+    if len(ims) > 1: d["msrc"] = b64(ims[1])
     if ball:
-        bxp, byp, br = ball
+        bxp, byp, br, _ = ball
         bx = (x0 + bxp - fx) / spr
         d.update(bx=round(-bx if mirror else bx, 2), by=round((y0 + byp - gy) / spr, 2), br=round(br / spr, 2))
     return d

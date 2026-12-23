@@ -13,7 +13,7 @@
   const isHoopsPair=()=>!!HP && P.length===2 && [P[0].hero.id,P[1].hero.id].sort().join()==='mike,obama';
   function hpArt(){
     if(HP_IMG.ready) return HP_IMG;
-    const fr=f=>({...f, src:undefined, img:mkImg(f.src)});
+    const fr=f=>({...f, src:undefined, msrc:undefined, img:mkImg(f.src), mimg:f.msrc?mkImg(f.msrc):null});   // mimg: the same frame holding the money ball
     for(const who of ['mike','obama']){ HP_IMG[who]={}; for(const k in HP[who]){ const v=HP[who][k]; HP_IMG[who][k]=Array.isArray(v)?v.map(fr):fr(v); } }
     for(const k of ['ball','money','net']) HP_IMG[k]=HP[k].map(fr);
     HP_IMG.rack=fr(HP.rack); HP_IMG.arena=mkImg(HP.arena);
@@ -70,7 +70,7 @@
     const i=hpSd()?(hp.turnIdx%2):hp.order[hp.turnIdx], sd=hpSd();
     hp.cur=i; hp.timer=sd?HP_SD_TURN:HP_TURN;
     hp.racks=sd?[0,0,5,0,0]:[5,5,5,5,5];
-    hp.res=[]; hp.balls=[]; hp.react=[null,null];
+    hp.res=[]; hp.balls=[]; hp.react=[null,null]; hp.say=null; hp.talkN=0;
     const s0=sd?2:0, sp=HP_SPOTS[s0];
     hp.sh={spot:s0, st:'ready', t:0, x:sp.x, y:sp.y, holding:false, idx:0, rel:false, relT:0, lastSpot:sd?2:4, air:0.58, apex:0.29, win:1};
     hp.phase='turnIntro'; hp.t=0;
@@ -116,7 +116,7 @@
     const q=auto?'bad':a<=HP_PERFECT?'perfect':a<=HP_GOOD?'good':a<=HP_OK?'ok':'bad';
     const r=Math.random();
     let out;
-    if(q==='perfect') out='swish';
+    if(q==='perfect'){ out='swish'; sh.rackPerf=(sh.rackPerf||0)+1; }
     else if(q==='good') out=r<0.15?'swish':r<0.45?'rimin':'rimout';
     else if(q==='ok') out=r<0.2?'rimin':'rimout';
     else out=r<0.03?'rimin':(off<0?'short':'long');
@@ -128,7 +128,8 @@
     const dist=Math.hypot(tx-sx, ty-sy);
     const res={made:out==='swish'||out==='rimin', money:sh.idx===4, done:false}; hp.res.push(res);
     hp.balls.push({r:res, out, money:sh.idx===4, x:sx, y:sy, x0:sx, y0:sy, x1:tx, y1:ty, side, u:0, dur:0.72+dist/420, arc:30+dist*0.18, ph:'fly', t:0,
-      size0:(f.br||3.6)*2*s, vx:0, vy:0, bounces:0, spin:Math.random()*4, alpha:1, });
+      size0:(f.br||3.6)*2*s, vx:0, vy:0, bounces:0, spin:Math.random()*4, alpha:1,
+      talk:q!=='perfect'?null:sh.idx===4&&sh.rackPerf===5?'rack':Math.random()<0.2?'shot':null});   // trash talk once it drops
     const lab={perfect:['PERFECT!','#7dff7a'], good:['GOOD','#ffd23a'], ok:[off<0?'EARLY':'LATE','#ff9a3a'], bad:[auto?'TOO LATE!':off<0?'TOO EARLY':'TOO LATE','#ff4a3a']}[q];
     popup(clamp(sh.x,40,216), sh.y-50*s, lab[0], lab[1]);
     Snd.tone(q==='perfect'?880:q==='bad'?220:520,0.06,{type:'square',gain:0.04});
@@ -140,7 +141,7 @@
       case 'ready': if(hp.phase==='shoot') { sh.st='grab'; sh.t=0; } break;
       case 'grab':
         if(timeUp){ sh.st='done'; break; }
-        if(sh.t>=HP_GRAB){ sh.idx=5-hp.racks[sh.spot]; hp.racks[sh.spot]--; sh.holding=true; sh.st='idle'; sh.t=0; }
+        if(sh.t>=HP_GRAB){ sh.idx=5-hp.racks[sh.spot]; if(sh.idx===0) sh.rackPerf=0; hp.racks[sh.spot]--; sh.holding=true; sh.st='idle'; sh.t=0; }
         break;
       case 'idle':
         if(timeUp){ sh.st='done'; break; }
@@ -171,6 +172,22 @@
     }
   }
   // ---------- the ball ----------
+  // ---------- trash talk: a perfect rack always, now and then on a perfect shot; 2 a turn at most ----------
+  const HP_TALK={
+    mike:{rack:["FIVE FOR FIVE.\nTAKE NOTES, MR. PRESIDENT.","RACK'S EMPTY.\nSO IS YOUR SCOREBOARD.","CLEAN SWEEP.\nLIKE A FRESH SILT FENCE."],
+      shot:["NOTHING BUT NET,\nMR. PRESIDENT.","YOU MIGHT WANT\nTO VETO THAT ONE.","SIX RINGS.\nYOU GOT A DESK.","KEEP CAMPAIGNING.\nI'LL KEEP SCORING.","PUT THAT ONE IN\nYOUR LIBRARY.","SILT FENCE COULDN'T\nSTOP THAT ONE.","IS THIS A PRESS\nCONFERENCE OR A GAME?"]},
+    obama:{rack:["FIVE FOR FIVE.\nTHAT'S A MANDATE.","LET ME BE CLEAR:\nTHAT RACK IS DONE.","A LANDSLIDE, MIKE.\nLOOK IT UP."],
+      shot:["LET ME BE CLEAR:\nTHAT WAS A SWISH.","YES WE CAN.\nAND YES I DID.","THAT SHOT HAD\nBIPARTISAN SUPPORT.","THE STATE OF MY\nJUMPER IS STRONG.","CALL IT AN\nEXECUTIVE ORDER.","CHANGE YOU CAN\nWATCH GO IN.","I'VE BEEN PRACTICING\nSINCE THE PRIMARIES."]},
+  };
+  function hpTalk(kind){
+    // a perfect rack always gets its line (cutting in on a bubble); a random one only if none has been said yet this turn
+    if(hp.talkN>=2 || (kind==='shot' && (hp.talkN>=1 || (hp.say && hp.say.t>0)))) return;
+    const pool=HP_TALK[hpWho(hp.cur)][kind], used=hp.used||(hp.used=new Set());
+    const left=pool.filter(l=>!used.has(l)), line=(left.length?left:pool)[Math.floor(Math.random()*(left.length||pool.length))];
+    used.add(line); hp.say={text:line, t:2.4}; hp.talkN++;
+    hp.react[1-hp.cur]={k:2, t:1.4};   // the other one: hands on head
+    [0,70,140].forEach((d,i)=>setTimeout(()=>Snd.tone([520,660,590][i],0.05,{type:'square',gain:0.03}),d));
+  }
   function hpScore(b){
     b.r.done=true; hp.netT=0;
     const pts=b.money?2:1;
@@ -178,6 +195,7 @@
     hpSnd.swish(); if(b.money) hpSnd.money();
     burst(HP_RIM.x, HP_RIM.y+6, b.money?14:7, b.money?['#fff','#e03a3a','#3a6ae0']:['#fff','#ffd23a'], 40, 0.5);
     const w=1-hp.cur; if(b.money && !hp.react[w]) hp.react[w]={k:2, t:0.9};
+    if(b.talk) hpTalk(b.talk);
   }
   function hpUpdateBalls(dt){
     for(const b of hp.balls){
@@ -226,7 +244,7 @@
   }
   // ---------- update ----------
   function updateHoops(dt){
-    hp.t+=dt; if(hp.netT>=0) hp.netT+=dt;
+    hp.t+=dt; if(hp.say) hp.say.t-=dt; if(hp.netT>=0) hp.netT+=dt;
     if(P.some(p=>p.cpu)) hpCpu(dt);
     const ins=[hpIn(0), hpIn(1)];
     for(const r of hp.react) if(r) r.t-=dt;
@@ -283,10 +301,10 @@
     if(hp.react[i] && (sh.st==='done'||hp.phase!=='shoot')){ hpSpr(A.react[hp.react[i].k], sh.x, sh.y, s*40/46); return; }
     if(sh.st==='walk'){ hpSpr(A.walk[Math.floor(sh.t*10)%3], sh.x, sh.y, s); return; }
     const view=HP_SPOTS[sh.spot].view, k=hpFrameKey(sh), f=A[view][k];
-    hpSpr(f, sh.x, sh.y, s);
-    // money ball in his hands: draw it over the orange one in the art
-    const hold=sh.holding || sh.st==='dip' || (sh.st==='air'&&!sh.rel);
-    if(hold && sh.idx===4 && f && f.br) hpDrawBall(sh.x+f.bx*s, sh.y+f.by*s, f.br*2.15*s, true, 0);
+    // holding the money ball: the version of the frame with the ball painted red, white and blue
+    const hold=sh.holding || sh.st==='dip' || (sh.st==='air'&&!sh.rel), nextMoney=sh.st==='grab' && hp.racks && hp.racks[sh.spot]===1;
+    const money=(hold && sh.idx===4) || nextMoney;
+    hpSpr(money && f && f.mimg ? {...f, img:f.mimg} : f, sh.x, sh.y, s);
     if(sh.st==='grab' && hp.racks){   // the ball comes up off the rack into his hands
       const sp=HP_SPOTS[sh.spot], u=Math.min(1,sh.t/HP_GRAB), r=HP_IMG.rack, rs=hpScale(sp.ry)*HP_RACK, d0=HP_RACK_BALL*hpScale(sp.ry);
       const n=hp.racks[sh.spot], k=5-n, bx0=sp.rx-r.w*rs/2+r.w*rs*(0.14+k*0.18), by0=sp.ry-r.h*rs;
@@ -354,6 +372,7 @@
     if(play) hpDrawWaiting();
     if(play && hp.phase==='shoot') hpDrawMeter();
     drawFX();
+    if(hp.say && hp.say.t>0 && hp.sh && hp.phase!=='intro'){ const s=hpScale(hp.sh.y); drawSpeech(hp.say.text, hp.sh.x, hp.sh.y-48*s, hp.sh.y+4, '#fff3c4'); }
     hpDrawResults();
     // HUD: both scores, the clock, the round
     ctx.setTransform(RENDER_SCALE,0,0,RENDER_SCALE,0,0);
