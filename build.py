@@ -21,6 +21,8 @@ wrestle = (root / "src" / "wrestle.js").read_text()
 golf_art = (root / "src" / "golf_sprites.js").read_text()      # tools/pack_golf.py
 golf_holes = (root / "src" / "golf_holes.js").read_text()      # tools/gen_golf_holes.py (hand-editable grids)
 golf = (root / "src" / "golf.js").read_text()
+hoops_art = (root / "src" / "hoops_sprites.js").read_text()    # tools/pack_hoops.py
+hoops = (root / "src" / "hoops.js").read_text()
 phone = (root / "src" / "phone.js").read_text()      # phone as a controller (screen side)
 qr = (root / "src" / "qrcode.js").read_text()        # qrcode-generator 1.4.4 (MIT, Kazuhiko Arase)
 # wrestle.js is inlined into the game's scope: a function with the same name as one in game.html silently
@@ -31,9 +33,11 @@ _dup = [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", wrestle, 
         if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g)]
 _dup += [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", golf, _re.M))
         if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g + wrestle)]
-_dup += [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", phone, _re.M))
+_dup += [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", hoops, _re.M))
         if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g + wrestle + golf)]
-if _dup: raise SystemExit("wrestle.js/golf.js redeclare names from game.html: " + ", ".join(sorted(_dup)))
+_dup += [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", phone, _re.M))
+        if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g + wrestle + golf + hoops)]
+if _dup: raise SystemExit("wrestle.js/golf.js/hoops.js/phone.js redeclare names from game.html: " + ", ".join(sorted(_dup)))
 title_bg = (root / "src" / "title_bg.txt").read_text().strip()
 font = base64.b64encode((root / "src" / "pressstart2p-latin.woff2").read_bytes()).decode()
 b64 = lambda name: base64.b64encode((root / "src" / name).read_bytes()).decode()   # favicon: tools/build_favicon.py
@@ -47,6 +51,8 @@ out = (src.replace("/*@@ASSETS@@*/", assets)
           .replace("/*@@GOLF_ART@@*/", golf_art)
           .replace("/*@@GOLF_HOLES@@*/", golf_holes)
           .replace("/*@@GOLF@@*/", golf)
+          .replace("/*@@HOOPS_ART@@*/", hoops_art)
+          .replace("/*@@HOOPS@@*/", hoops)
           .replace("/*@@QRCODE@@*/", qr)
           .replace("/*@@PHONE@@*/", phone)
           .replace("@@TITLE_BG@@", title_bg)

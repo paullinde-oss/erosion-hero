@@ -837,6 +837,7 @@
         <div class="admin-row"><span>STAKES ONLY</span><button class="btn" data-act="miniGame" data-g="stakes">PLAY</button></div>
         <div class="admin-row"><span>BMP WRESTLE FEST</span><button class="btn" data-act="miniGame" data-g="wrestle">PLAY</button></div>
         <div class="admin-row"><span>BMP OPEN (GOLF)</span><button class="btn" data-act="miniGame" data-g="golf">PLAY</button></div>
+        <div class="admin-row"><span>3PT SHOWDOWN</span><button class="btn" data-act="miniGame" data-g="hoops">PLAY</button></div>
       </div>
       <div class="menu"><button class="btn" data-act="miniBack">BACK</button></div>
     </div>
@@ -1029,6 +1030,7 @@
   /*@@WRESTLE_ART@@*/
   /*@@GOLF_ART@@*/
   /*@@GOLF_HOLES@@*/
+  /*@@HOOPS_ART@@*/
 
   const IMAGES={};
   Object.keys(IMG_SRC).forEach(key=>{ const im=new Image(); im.src=IMG_SRC[key]; IMAGES[key]=im; });
@@ -1527,6 +1529,10 @@
       {type:'square', gain:0.018, src:"D4 F4 A4 D5 A4 F4 D4 F4 | C4 E4 G4 C5 G4 E4 C4 E4 | D4 F4 A4 D5 A4 F4 D4 F4 | A3 C#4 E4 A4 E4 C#4 A3 C#4 | Bb3 D4 F4 Bb4 F4 D4 Bb3 D4 | C4 E4 G4 C5 G4 E4 C4 E4 | D4 F4 A4 D5 A4 F4 D4 F4 | A3 C#4 E4 A4 E4 C#4 A3 C#4 | D4 F4 A4 D5 A4 F4 D4 F4 | G3 Bb3 D4 G4 D4 Bb3 G3 Bb3 | F3 A3 C4 F4 C4 A3 F3 A3 | Bb3 D4 F4 Bb4 F4 D4 Bb3 D4 | G3 Bb3 D4 G4 D4 Bb3 G3 Bb3 | C4 E4 G4 C5 G4 E4 C4 E4 | Bb3 D4 F4 Bb4 F4 D4 Bb3 D4 | A3 C#4 E4 A4 E4 C#4 A3 C#4"},
       {type:'triangle', gain:0.17, src:"D2 D3 D2 D3 D2 D3 D2 D3 | C2 C3 C2 C3 C2 C3 C2 C3 | D2 D3 D2 D3 D2 D3 D2 D3 | A2 A3 A2 A3 A2 A3 A2 A3 | Bb2 Bb3 Bb2 Bb3 Bb2 Bb3 Bb2 Bb3 | C2 C3 C2 C3 C2 C3 C2 C3 | D2 D3 D2 D3 D2 D3 D2 D3 | A2 A3 A2 A3 A2 A3 A2 A3 | D2 D3 D2 D3 D2 D3 D2 D3 | G2 G3 G2 G3 G2 G3 G2 G3 | F2 F3 F2 F3 F2 F3 F2 F3 | Bb2 Bb3 Bb2 Bb3 Bb2 Bb3 Bb2 Bb3 | G2 G3 G2 G3 G2 G3 G2 G3 | C2 C3 C2 C3 C2 C3 C2 C3 | Bb2 Bb3 Bb2 Bb3 Bb2 Bb3 Bb2 Bb3 | A2 A3 A2 A3 A2 A3 A2 A3"},
       {drum:true, src:DR("k h s h k k s h",8)+DR("k h s k k h s h",7)+"k s k s s s s s"}]},
+    hoops:{bpm:132, loop:true, ch:[   // 3PT Showdown: arena funk in E minor, the crowd on its feet in the second half
+      {type:'square', gain:0.038, src:"E5 . . E5 G5 . E5 . | D5 . B4 . D5 . E5 . | E5 . . E5 G5 . A5 . | B5 . A5 . G5 - E5 . | C5 . . C5 E5 . G5 . | D5 . . D5 F#5 . A5 . | B5 . A5 . G5 . F#5 . | E5 - - - B4 . D5 . | G5 . . G5 A5 . B5 . | D6 . B5 . A5 . G5 . | E5 . . E5 G5 . A5 . | B5 - - . D6 - B5 . | C6 . B5 . A5 . G5 . | A5 . G5 . F#5 . D5 . | E5 . G5 . B5 . D6 . | E6 - - - . . . ."},
+      {type:'triangle', gain:0.17, src:"E2 . E3 . . E2 G2 . | D2 . D3 . . D2 F#2 . | E2 . E3 . . E2 G2 . | G2 . G3 . A2 . B2 . | C2 . C3 . . C2 E2 . | D2 . D3 . . D2 F#2 . | B1 . B2 . . B1 D#2 . | E2 . E3 . B2 . D3 . | G2 . G3 . . G2 B2 . | D2 . D3 . . D2 F#2 . | E2 . E3 . . E2 G2 . | B1 . B2 . D2 . F#2 . | C2 . C3 . . C2 E2 . | D2 . D3 . . D2 F#2 . | E2 . E3 . G2 . B2 . | E2 . B1 . E2 . . ."},
+      {drum:true, src:DR("k . s h k k s h",14)+"k s k s s s s s"+"k . s . k k s s"}]},
     golf:{bpm:116, loop:true, ch:[   // BMP Open: easy-going C major, a sunny day on the course
       {type:'square', gain:0.034, src:"E5 - G5 - C6 - B5 A5 | G5 - - - E5 - - . | F5 - A5 - D6 - C6 B5 | A5 - - - G5 - - . | E5 - G5 - C6 - D6 E6 | D6 - C6 - A5 - G5 - | F5 - E5 - D5 - G5 - | C5 - - - - - . ."},
       {type:'triangle', gain:0.14, src:"C3 . G3 . C3 . G3 . | E3 . G3 . E3 . G3 . | F2 . C3 . F2 . C3 . | G2 . D3 . G2 . D3 . | A2 . E3 . A2 . E3 . | F2 . C3 . F2 . C3 . | G2 . D3 . G2 . B2 . | C3 . G3 . C3 . . ."},
@@ -2634,6 +2640,7 @@
     stakes:{name:'STAKES ONLY', heroes:null},
     wrestle:{name:'WRESTLE FEST', heroes:['hogan','brett']},
     golf:{name:'BMP OPEN', heroes:['tiger','happy']},
+    hoops:{name:'3PT SHOWDOWN', heroes:['mike','obama']},
   };
   const CPU_LV={easy:0, medium:1, hard:2};
   let mini=null;   // {game, level}: level null = 2 players
@@ -2641,7 +2648,7 @@
   const cpuLv=()=>CPU_LV[(mini&&mini.level)||'medium'];
   const pTagI=i=>P[i]&&P[i].cpu?'CPU':`${i+1}P`;   // '1P' / '2P', or 'CPU' for the computer's hero
   function openMini(){
-    duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; setupPlayers(1);
+    duel=false; wrestle=false; wr=null; golf=false; gf=null; hoops=false; hp=null; stakes=[]; setupPlayers(1);
     startSound(); Snd.play('title');
     state='MINI'; show('miniScreen');
     menuFocus=Math.max(0, Object.keys(MINI_GAMES).indexOf(mini&&mini.game)); refreshFocus();
@@ -2673,15 +2680,17 @@
   }
   function openDuelSelect(){ if(mini) openMiniHeroes(); else openMini(); }
   function duelBack(){
-    sfx.select(); duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; setupPlayers(1); hideAll();
+    sfx.select(); duel=false; wrestle=false; wr=null; golf=false; gf=null; hoops=false; hp=null; stakes=[]; setupPlayers(1); hideAll();
     if(mini) openMini(); else openAdmin({state:'TITLE'});
   }
   function startDuel(){
-    const g=mini?mini.game:isGolfPair()?'golf':isWrestlePair()?'wrestle':'stakes';   // (Hogan + Brett in the main game's 2P = Wrestle Fest too)
+    const g=mini?mini.game:isGolfPair()?'golf':isWrestlePair()?'wrestle':isHoopsPair()?'hoops':'stakes';   // (Hogan + Brett in the main game's 2P = Wrestle Fest too)
     for(const k in cpuHeld) cpuHeld[k]=false;
     P.forEach(p=>{ p.ai=null; });
-    $('duelEndScreen').querySelector('h2').textContent=g==='golf'?'BMP OPEN':g==='wrestle'?'WRESTLE FEST':'STAKES ONLY';
+    $('duelEndScreen').querySelector('h2').textContent=g==='golf'?'BMP OPEN':g==='wrestle'?'WRESTLE FEST':g==='hoops'?'3PT SHOWDOWN':'STAKES ONLY';
+    hoops=false; hp=null;
     if(g==='golf') return startGolf();
+    if(g==='hoops'){ golf=false; gf=null; wrestle=false; wr=null; return startHoops(); }
     golf=false; gf=null;
     if(g==='wrestle') return startWrestle();
     wrestle=false; wr=null;
@@ -3012,7 +3021,7 @@
     menuFocus=['easy','medium','hard'].indexOf(runDiff); refreshFocus();
   }
   function goTitle(){
-    duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; mini=null;
+    duel=false; wrestle=false; wr=null; golf=false; gf=null; hoops=false; hp=null; stakes=[]; mini=null;
     state='TITLE'; titleSel='play'; renderTitleSel(); codeUnlocked=false; cheatPos=0; csTier=0;
     if(CODE_IDS.includes(HERO.id)) HERO=CREW[0];
     hideAll(); show('titleScreen');
@@ -3218,7 +3227,7 @@
   function updateCoopSelect(dt){
     if(csPicked){
       for(const p of P){ if(pNav(p,dt).back){ p.cs.ready=false; csPicked=0; sfx.select(); renderCharSel(); return; } }
-      csPicked-=dt; if(csPicked<=0){ csPicked=0; HERO=P[0].hero; if(duel || isWrestlePair() || isGolfPair()) startDuel(); else openControls(); } return;   // Hogan + Brett = Wrestle Fest, in Stakes Only or the main game
+      csPicked-=dt; if(csPicked<=0){ csPicked=0; HERO=P[0].hero; if(duel || isWrestlePair() || isGolfPair() || isHoopsPair()) startDuel(); else openControls(); } return;   // Hogan + Brett = Wrestle Fest, in Stakes Only or the main game
     }
     assignSources();
     if(csTier===1){   // the old cheat code still works too, from either controller
@@ -3248,7 +3257,7 @@
       if(coop && csPhase===1){ csPhase=2; openCharSelect(); return; }
       if(coop){ HERO=P[0].hero; resolveSources(); }
       if(duel && mini && mini.level){ startMiniCpu(); return; }
-      if(duel || isWrestlePair() || isGolfPair()){ startDuel(); return; }
+      if(duel || isWrestlePair() || isGolfPair() || isHoopsPair()){ startDuel(); return; }
       openControls(); } return; }
     // move by grid position (columns in half-cells), rows wrap; empty slots are skipped
     const nav=csNav(), rows=Math.max(...nav.map(k=>csEntries[k].r))+1, mid=k=>csEntries[k].col+csEntries[k].span/2;
@@ -4373,6 +4382,7 @@
         if(coop) P.forEach(p=>{ if(p.inv>0) p.inv-=dt; });
         else if(invulnTimer>0) invulnTimer-=dt;
         if(golf && gf){ updateGolf(dt); break; }
+        if(hoops && hp){ updateHoops(dt); break; }
         if(wrestle){ updateWrestle(dt); break; }
         if(duel){ updateDuel(dt); break; }
         if(lvl.type==='road'){
@@ -5977,6 +5987,7 @@
     const fromTitle=st=>st==='TITLE'||st==='HOWTO'||(st==='BOARD'&&boardFromTitle);
     if(fromTitle(state) || (state==='ADMIN' && (!preAdmin || fromTitle(preAdmin.state))) || (state==='PIN' && pin && fromTitle(pin.back.state))) return;
     if(golf && gf){ drawGolf(); return; }
+    if(hoops && hp){ drawHoops(); return; }
     if(wrestle && wr){ drawWrestle(); return; }
     const lvl=LEVELS[levelIdx];
     const sx=shakeT>0?Math.round((Math.random()*2-1)*shakeMag):0;
@@ -6001,6 +6012,7 @@
 
   /*@@WRESTLE@@*/
   /*@@GOLF@@*/
+  /*@@HOOPS@@*/
   /*@@QRCODE@@*/
   /*@@PHONE@@*/
 
@@ -6039,7 +6051,7 @@
     const idle=(now-lastInputAt)/1000;
     // screens in the middle of a run get time to read (site briefings are long); menus reset quickly
     const limit=['BRIEFING','CLEAR','RESULTS','ENDING','ENTRY','CONTROLS'].includes(state) ? IDLE_RUN_SCREEN_SEC
-      : golf && (state==='PLAYING'||state==='PAUSED') ? 300   // golf: time to think and walk to the other controller
+      : (golf||hoops) && (state==='PLAYING'||state==='PAUSED') ? 300   // golf: time to think and walk to the other controller (3PT: the other one watches a whole turn)
       : (state==='PLAYING'||state==='COUNTDOWN'||state==='PAUSED') ? IDLE_PLAY_SEC : IDLE_MENU_SEC;
     if(state==='STAGE_END') return;
     if(idle>limit) goTitle();
@@ -6081,7 +6093,7 @@
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaSave(){ startSaveFlow(); }, qaSay(t){ const o=heroObjs()[0]; heroSay(o,[t]); o.sayT=60; }, get te(){ return textEntry && {label:textEntry.label, who:textEntry.who, chars:textEntry.chars.join(','), cursor:textEntry.cursor}; }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaGolf(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='tiger'); P[1].hero=CREW.find(c=>c.id==='happy'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get gf(){ return gf && {phase:gf.phase, page:gf.page, hole:gf.hole, turn:gf.turn, card:gf.card, aim:gf.aim, wind:gf.wind, msg:gf.msg&&gf.msg.text, close:!!gf.close, pl:gf.pl.map(q=>({x:Math.round(q.x*10)/10, y:Math.round(q.y*10)/10, lie:q.lie, club:q.club, strokes:q.strokes, done:q.done, scores:q.scores.slice(), dist:gf.H?Math.round(gfPinDist(q)*10)/10:null})), shot:gf.shot&&{carry:gf.shot.carry, x:gf.shot.x, y:gf.shot.y, z:gf.shot.z}}; }, gfHole(i){ gfStartHole(i); }, get gfHoles(){ return GF_HOLES; }, get gfPin(){ return gf&&gf.H&&gf.H.pin; }, gfSet(i,o){ Object.assign(gf.pl[i],o); }, gfState(o){ Object.assign(gf,o); }, gfShoot(power,err){ gfHit(power,err); gf.phase='swing'; gf.t=0; gf.swingT=0; }, gfPuttNow(power){ gfPutt(power); }, gfNext(){ gfNextTurn(); }, gfEnd(){ gfHoleEnd(); }, gfFinal(){ gfFinal(); }, qaAdmin(){ openAdmin({state:'TITLE'}); }, get mini(){ return mini && {...mini, cpu:P.map(p=>!!p.cpu), heroes:P.map(p=>p.hero.id), lives:P.map(p=>p.lives)}; }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaSave(){ startSaveFlow(); }, qaSay(t){ const o=heroObjs()[0]; heroSay(o,[t]); o.sayT=60; }, get te(){ return textEntry && {label:textEntry.label, who:textEntry.who, chars:textEntry.chars.join(','), cursor:textEntry.cursor}; }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaGolf(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='tiger'); P[1].hero=CREW.find(c=>c.id==='happy'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get gf(){ return gf && {phase:gf.phase, page:gf.page, hole:gf.hole, turn:gf.turn, card:gf.card, aim:gf.aim, wind:gf.wind, msg:gf.msg&&gf.msg.text, close:!!gf.close, pl:gf.pl.map(q=>({x:Math.round(q.x*10)/10, y:Math.round(q.y*10)/10, lie:q.lie, club:q.club, strokes:q.strokes, done:q.done, scores:q.scores.slice(), dist:gf.H?Math.round(gfPinDist(q)*10)/10:null})), shot:gf.shot&&{carry:gf.shot.carry, x:gf.shot.x, y:gf.shot.y, z:gf.shot.z}}; }, gfHole(i){ gfStartHole(i); }, get gfHoles(){ return GF_HOLES; }, get gfPin(){ return gf&&gf.H&&gf.H.pin; }, gfSet(i,o){ Object.assign(gf.pl[i],o); }, gfState(o){ Object.assign(gf,o); }, gfShoot(power,err){ gfHit(power,err); gf.phase='swing'; gf.t=0; gf.swingT=0; }, gfPuttNow(power){ gfPutt(power); }, gfNext(){ gfNextTurn(); }, gfEnd(){ gfHoleEnd(); }, gfFinal(){ gfFinal(); }, qaAdmin(){ openAdmin({state:'TITLE'}); }, qaHoops(cpu){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='mike'); P[1].hero=CREW.find(c=>c.id==='obama'); P[0].src='kbA'; P[1].src=cpu?'cpu':'kbB'; P[1].cpu=!!cpu; if(cpu) mini={game:'hoops', level:cpu}; startDuel(); }, get hp(){ return hp && {phase:hp.phase, page:hp.page, cur:hp.cur, turnIdx:hp.turnIdx, timer:hp.timer, pts:hp.pts.map(a=>a.slice()), racks:hp.racks&&hp.racks.slice(), st:hp.sh&&hp.sh.st, spot:hp.sh&&hp.sh.spot, t:hp.sh&&hp.sh.t, res:hp.res&&hp.res.map(r=>(r.made?1:0)+(r.done?2:0)), balls:hp.balls.length, winner:hp.winner}; }, hpSet(o){ Object.assign(hp,o); }, hpShSet(o){ Object.assign(hp.sh,o); }, get mini(){ return mini && {...mini, cpu:P.map(p=>!!p.cpu), heroes:P.map(p=>p.hero.id), lives:P.map(p=>p.lives)}; }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir, facing:player.facing}; }
   };

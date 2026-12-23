@@ -62,7 +62,7 @@ One-time Firebase setup for online deletes:
 4. Firestore → **Rules**: add `allow delete: if request.auth != null && request.auth.uid == '<that UID>';` to `match /scores/{id}` and keep `allow update: if false;`. Publish.
 
 ## Mini Games (operator menu)
-Helmet → PIN → **MINI GAMES → PLAY** lists the mini games: **Stakes Only**, **BMP Wrestle Fest** and **BMP Open** (golf). Pick one, then **EASY / MEDIUM / HARD** (1 player vs the CPU) or **2 PLAYERS**, then heroes. Heroes a game can't use are greyed out (Wrestle Fest: Hogan or Brett; BMP Open: Tiger or Happy). Vs the CPU, the CPU takes the other hero of the pair (Stakes Only: a random hero). The ending reads YOU WIN! or CPU WINS!. To add a game: a row in `#miniScreen` and an entry in `MINI_GAMES` (src/game.html).
+Helmet → PIN → **MINI GAMES → PLAY** lists the mini games: **Stakes Only**, **BMP Wrestle Fest**, **BMP Open** (golf) and **3PT Showdown** (basketball). Pick one, then **EASY / MEDIUM / HARD** (1 player vs the CPU) or **2 PLAYERS**, then heroes. Heroes a game can't use are greyed out (Wrestle Fest: Hogan or Brett; BMP Open: Tiger or Happy; 3PT Showdown: Mike or Obama). Vs the CPU, the CPU takes the other hero of the pair (Stakes Only: a random hero). The ending reads YOU WIN! or CPU WINS!. To add a game: a row in `#miniScreen` and an entry in `MINI_GAMES` (src/game.html).
 
 ## Phone controller (operator menu)
 Helmet → PIN → **PHONE CONTROLLER → CONNECT** shows a QR code. Scanning it opens `pad.html` on the phone (D-pad, A, B, START, SELECT), which connects straight to the game (WebRTC). The first phone is 1P, the second 2P; they work everywhere a USB controller does. Keep that screen open until the phones say CONNECTED. Needs internet on both; same Wi-Fi works best (some locked-down Wi-Fi blocks it).
@@ -77,6 +77,10 @@ match /rooms/{room}/joins/{id} {
                 && request.resource.data.answer is string && request.resource.data.answer.size() < 20000;
 }
 ```
+
+## 3PT Showdown (Mini Games)
+A three-point contest, Mike vs Obama (also starts when those two are picked in the main game's 2 players). Five racks round the arc, five balls on each; the last ball on every rack is the red, white and blue **money ball** (2 points, the rest 1, 30 max). Each player gets **two 60-second turns**, taking turns; most points wins. A tie goes to **sudden death**: one rack each at the top of the key (20 seconds), repeated until someone wins.
+**A** jumps (he's already holding the next ball), **A** again at the top of the jump shoots. The meter beside him rises and falls with the jump: **green** (the very top) is a swish, **yellow** usually goes in, **orange** is a coin flip, red misses. Missing the second press shoots on the way down (TOO LATE!). The other player stands at the bottom of the screen and reacts. Code: `src/hoops.js`; art: `art/hq/hoops/` packed by `tools/pack_hoops.py` into `src/hoops_sprites.js`.
 
 ## Stakes Only (Mini Games)
 A just-for-fun mode for BMP Supplies staff, under **MINI GAMES**.
