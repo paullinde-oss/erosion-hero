@@ -151,6 +151,9 @@ out = {
     "tex": {k: texture("tex_" + k) for k in ["tee", "fairway", "fringe", "green", "rough", "deeprough", "sand", "oob",
                                                "water_1", "water_2", "water_3"]},
 }
+for who in ("tiger", "happy"):   # optional: standing over the ball before the swing (3 frames, ball in each)
+    if (G / f"golf_{who}_address.png").exists():
+        out[who]["address"] = sheet(f"golf_{who}_address", 3, 92, anchor="ball")
 js = "// BMP Open golf art (tools/pack_golf.py)\nconst GOLF_SRC = " + json.dumps(out, separators=(",", ":")) + ";\n"
 (root / "src" / "golf_sprites.js").write_text(js)
 print(f"wrote src/golf_sprites.js ({len(js) / 1024:.0f} KB)")

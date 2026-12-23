@@ -318,9 +318,10 @@
     pl.prev={x:pl.x, y:pl.y, lie:pl.lie};
     pl.strokes++;
     gf.shot={sx:pl.x, sy:pl.y, fx, fy, rx, ry, carry:Math.max(2,carry), lat, apex:Math.max(1,apex), T:1.1+carry/115+(tr.apex-1)*0.5,
-      s:0, x:pl.x, y:pl.y, z:0, sup, club:pl.club, spin, tr, power, hitTree:false, treeR:Math.random()};
+      s:0, x:pl.x, y:pl.y, z:0, sup, club:pl.club, spin, tr, power, hitTree:false, punch:gfNearTree(gf.H,pl.x,pl.y)};
     if(sup){ gfSay('SUPER SHOT!','#ffd23a',1.4); shake(2,0.3); }
   }
+  const gfNearTree=(H,x,y)=>{ for(let dx=-6;dx<=6;dx+=3) for(let dy=-6;dy<=6;dy+=3) if(gfChar(H,x+dx,y+dy)==='t') return true; return false; };
   // ball position along the flight: straight down the aim line, curving more and more toward the end
   function gfFlightPos(S,s){
     const d=S.carry*s, l=S.lat*s*s;
@@ -333,10 +334,13 @@
     const steps=Math.max(1,Math.ceil(S.carry*(S.s-s0)));
     for(let k=1;k<=steps;k++){
       const s=s0+(S.s-s0)*k/steps, p=gfFlightPos(S,s);
-      if(S.carry*s<8) continue;
+      if(S.carry*s<(S.punch?16:8)) continue;   // from in among the trees, the first few yards are a punch out under the branches
       if(gfChar(H,p.x,p.y)==='t' && p.z<9.5){
-        const cell=Math.floor(p.x/5)*31+Math.floor(p.y/5);
-        if(((cell*2654435761)>>>0)/4294967296 < 0.7 || S.treeR<0.3){
+        // each tree cell the ball passes through low gets one roll of the dice per shot (it used to be the same
+        // trees every time, so a ball behind them could never get out)
+        const cell=Math.floor(p.x/5)*1000+Math.floor(p.y/5), seen=S.trees||(S.trees={});
+        if(seen[cell]==null) seen[cell]=Math.random()<0.4;
+        if(seen[cell]){
           Object.assign(S,{x:p.x-S.fx*1.5, y:p.y-S.fy*1.5, z:0, s}); gfSnd.thud(); gfSay('TREE!','#e8805e',1.2);
           gfLanded(true); return;
         }
@@ -821,7 +825,16 @@
   function gfDrawGolfer(pl){
     const sw=gfSwingFrames(pl), S=gf.shot;
     let idx=0;
-    if(gf.phase==='meter' && !sw.drive){ const u=gf.meter.st===1?gf.meter.u:1; idx=u<0.3?0:u<0.65?1:2; }
+    // before the swing: standing over the ball (an 'address' sheet when there is one), taking the club back
+    // as the power bar fills. Happy's running drive starts from his normal address too.
+    if(['aim','setup','sweep','meter'].includes(gf.phase)){
+      const G=GF_IMG[pl.hero.id], u=gf.phase==='meter'?(gf.meter.st===1?gf.meter.u:1):0;
+      const fr=G.address&&G.address.length?G.address:G.swing;
+      const back=!sw.drive && u>=0.55;
+      const f=back?G.swing[2]:(G.address&&G.address.length?fr[Math.min(fr.length-1, Math.floor(u*fr.length))]:G.swing[0]);
+      const p=gfProj(pl.x,pl.y); if(p) gfFrame(f, p.x, p.y, p.k/37.5);
+      return;
+    }
     else if(['swing','flight','roll','rest'].includes(gf.phase)){ const dur=sw.drive?0.12:0.08, n=Math.floor((gf.swingT||0)/dur); idx=Math.min(sw.fr.length-1, sw.drive?1+n:sw.start+n); }
     if(S && !S.putt && ['flight','roll','rest'].includes(gf.phase)){
       const p=gfProj(S.sx,S.sy); if(p && p.d>1) gfFrame(sw.fr[idx], p.x, p.y, p.k/37.5);

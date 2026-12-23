@@ -21,6 +21,8 @@ wrestle = (root / "src" / "wrestle.js").read_text()
 golf_art = (root / "src" / "golf_sprites.js").read_text()      # tools/pack_golf.py
 golf_holes = (root / "src" / "golf_holes.js").read_text()      # tools/gen_golf_holes.py (hand-editable grids)
 golf = (root / "src" / "golf.js").read_text()
+phone = (root / "src" / "phone.js").read_text()      # phone as a controller (screen side)
+qr = (root / "src" / "qrcode.js").read_text()        # qrcode-generator 1.4.4 (MIT, Kazuhiko Arase)
 # wrestle.js is inlined into the game's scope: a function with the same name as one in game.html silently
 # replaces it (that once broke the PIN screen), so refuse to build if a top-level name is declared twice.
 import re as _re
@@ -29,6 +31,8 @@ _dup = [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", wrestle, 
         if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g)]
 _dup += [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", golf, _re.M))
         if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g + wrestle)]
+_dup += [n for n in set(_re.findall(r"^  (?:function|const|let) (\w+)", phone, _re.M))
+        if _re.search(r"(?:function|const|let|var)\s+" + n + r"\b", _g + wrestle + golf)]
 if _dup: raise SystemExit("wrestle.js/golf.js redeclare names from game.html: " + ", ".join(sorted(_dup)))
 title_bg = (root / "src" / "title_bg.txt").read_text().strip()
 font = base64.b64encode((root / "src" / "pressstart2p-latin.woff2").read_bytes()).decode()
@@ -43,6 +47,8 @@ out = (src.replace("/*@@ASSETS@@*/", assets)
           .replace("/*@@GOLF_ART@@*/", golf_art)
           .replace("/*@@GOLF_HOLES@@*/", golf_holes)
           .replace("/*@@GOLF@@*/", golf)
+          .replace("/*@@QRCODE@@*/", qr)
+          .replace("/*@@PHONE@@*/", phone)
           .replace("@@TITLE_BG@@", title_bg)
           .replace("@@FONT_WOFF2@@", font)
           .replace("@@FAVICON_SVG@@", b64("favicon.svg"))
@@ -52,3 +58,10 @@ assert "@@" not in out, "unreplaced placeholder"
 (root / "Erosion_Hero.html").write_text(out)
 (root / "index.html").write_text(out)          # same game, under the name web hosts serve by default
 print(f"wrote Erosion_Hero.html ({len(out) / 1024:.0f} KB)")
+# the phone controller page (opened from the QR code on PHONE CONTROLLER): small, separate from the game
+_fb = _re.search(r"apiKey:'([^']+)', projectId:'([^']+)'", _g)
+pad = ((root / "src" / "pad.html").read_text().replace("@@FONT_WOFF2@@", font)
+       .replace("@@FB_KEY@@", _fb.group(1)).replace("@@FB_PROJECT@@", _fb.group(2)))
+assert "@@" not in pad, "unreplaced placeholder in pad.html"
+(root / "pad.html").write_text(pad)
+print(f"wrote pad.html ({len(pad) / 1024:.0f} KB)")

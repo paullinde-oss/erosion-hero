@@ -465,6 +465,17 @@
   #charScreen.p2 .cs-cell.sel, #charScreen.p2 .cs-wide.sel{ outline-color:#3a8dff; }
   #charScreen.p2 .cs-cell.sel::after{ content:'2P'; background:#3a8dff; }
   .cs-cell.taken img{ opacity:.35; filter:grayscale(1); }
+  #phoneScreen .panel{ padding-top:calc(var(--u)*6); padding-bottom:calc(var(--u)*6); }
+  #phoneScreen h2{ margin:0 0 calc(var(--u)*4); font-size:calc(var(--u)*10); }
+  #phoneScreen .btn{ min-width:0; font-size:calc(var(--u)*5); padding:calc(var(--u)*2.5) calc(var(--u)*4); }
+  #phoneScreen .btn.focus::before{ display:none; }
+  .ph-body{ display:flex; gap:calc(var(--u)*6); align-items:center; }
+  .ph-qr{ width:calc(var(--u)*80); height:calc(var(--u)*80); image-rendering:pixelated; background:#fff; border:calc(var(--u)*2) solid #fff; }
+  .ph-side{ display:flex; flex-direction:column; gap:calc(var(--u)*4); font-size:calc(var(--u)*5); color:#c9c2b0; text-align:left; }
+  .ph-help{ line-height:1.6; color:#fff3c4; }
+  .ph-code b{ color:#ffd23a; font-size:calc(var(--u)*8); letter-spacing:.1em; }
+  .ph-slot b{ color:#8a8170; } .ph-slot b.on{ color:#5ac24a; }
+  .ph-msg{ color:#ff7a5a; min-height:1em; }
   .cs-cell.off{ background:#30344a; border-color:#5a5f78; }
   .cs-cell.off img{ opacity:.28; filter:grayscale(1); }   /* Mini Games: heroes who aren't in this game */
   .cs-cell.taken::before{ content:'1P'; position:absolute; bottom:0; right:0; font-size:calc(var(--u)*7); line-height:1; padding:calc(var(--u)*1.5) calc(var(--u)*2); background:#ff3a1a; color:#fff; }
@@ -829,6 +840,23 @@
       <div class="menu"><button class="btn" data-act="miniBack">BACK</button></div>
     </div>
   </div>
+  <!-- PHONE CONTROLLER: scan the QR code, the phone becomes a controller (src/phone.js, pad.html) -->
+  <div class="overlay dim hidden" id="phoneScreen">
+    <div class="panel">
+      <h2>PHONE CONTROLLER</h2>
+      <div class="ph-body">
+        <img id="phQr" class="ph-qr" alt="QR code">
+        <div class="ph-side">
+          <div class="ph-help">Scan with your phone camera.<br>Same Wi-Fi works best.</div>
+          <div class="ph-code">CODE <b id="phCode">----</b></div>
+          <div class="ph-slot">1P <b id="phSlot0">WAITING</b></div>
+          <div class="ph-slot">2P <b id="phSlot1">WAITING</b></div>
+          <div class="ph-msg" id="phMsg"></div>
+        </div>
+      </div>
+      <div class="menu"><button class="btn" data-act="phoneClose">DONE</button></div>
+    </div>
+  </div>
   <div class="overlay dim hidden" id="miniDiffScreen">
     <div class="panel hazard diff-panel">
       <h2 id="miniDiffHead">STAKES ONLY</h2>
@@ -906,6 +934,7 @@
         </div>
         <div class="admin-row"><span>MINI GAMES</span><button class="btn" data-act="minis">PLAY</button></div>
         <div class="admin-row"><span>EVENT MODE</span><button class="btn" data-act="mode" id="modeBtn"></button></div>
+        <div class="admin-row"><span>PHONE CONTROLLER</span><button class="btn" data-act="phone">CONNECT</button></div>
         <div class="admin-row"><span>CONTROLLER</span><button class="btn" data-act="padSetup" id="padBtn">SET UP A / B</button></div>
         <div class="admin-row"><span>SECRET HEROES</span><button class="btn" data-act="toggle" data-key="secretHeroes"></button></div>
         <div class="admin-row"><span>MUSIC</span><button class="btn" data-act="toggle" data-key="music"></button></div>
@@ -1725,7 +1754,7 @@
     BTNS.forEach(b=>padHeld[b]=false);
     const pads=navigator.getGamepads?navigator.getGamepads():[];
     let sig='';
-    for(const k in srcHeld) if(k.startsWith('pad')) delete srcHeld[k];
+    for(const k in srcHeld) if(k.startsWith('pad')||k.startsWith('phone')) delete srcHeld[k];
     for(const gp of pads){
       if(!gp) continue;
       const B=i=>!!(gp.buttons[i] && gp.buttons[i].pressed);
@@ -1751,6 +1780,7 @@
       if(B(9)) padHeld.start=true;
       if(B(8)) padHeld.pause=true;
     }
+    phFeed(padHeld);   // phones connected as controllers (operator menu > PHONE CONTROLLER)
     BTNS.forEach(b=>{ sig+=padHeld[b]?'1':'0'; });
     if(sig!==padPrevSig){ if(sig.indexOf('1')>=0){ markInput(); usePhysicalControls(); Snd.unlock(); } padPrevSig=sig; }
   }
@@ -1780,7 +1810,7 @@
     for(const c in kbCodeLatch) kbCodeLatch[c]=false;
     srcHeld.kb={}; for(const k of ['kbA','kbB']) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.kb[b]=true;
     // Mini Games vs the CPU: the player uses any controller or either half of the keyboard; the CPU 'presses' cpuHeld
-    srcHeld.any={}; for(const k in srcHeld) if(k==='kb'||k.startsWith('pad')) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.any[b]=true;
+    srcHeld.any={}; for(const k in srcHeld) if(k==='kb'||k.startsWith('pad')||k.startsWith('phone')) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.any[b]=true;
     for(const d of ['up','down','left','right']) if(touchHeld[d]) srcHeld.any[d]=true;   // phone: on-screen stick, A and B
     if(abHeld.a){ srcHeld.any.action=true; srcHeld.any.wa=true; }
     if(abHeld.b){ srcHeld.any.back=true; srcHeld.any.wb=true; }
@@ -1889,7 +1919,7 @@
   // =====================================================================
   //  MENUS: every overlay button is reachable by joystick/keys as well as mouse/touch
   // =====================================================================
-  const OVERLAYS=['miniScreen','miniDiffScreen','statsScreen','editBoardScreen','duelEndScreen','playersScreen','diffScreen','ctrlScreen','endScreen','howScreen','pinScreen','titleScreen','charScreen','padScreen','briefScreen','pauseScreen','clearScreen','resultsScreen','entryScreen','boardScreen','adminScreen'];
+  const OVERLAYS=['phoneScreen','miniScreen','miniDiffScreen','statsScreen','editBoardScreen','duelEndScreen','playersScreen','diffScreen','ctrlScreen','endScreen','howScreen','pinScreen','titleScreen','charScreen','padScreen','briefScreen','pauseScreen','clearScreen','resultsScreen','entryScreen','boardScreen','adminScreen'];
   let currentOverlay=null, menuFocus=0;
   function show(id){
     OVERLAYS.forEach(x=>$(x).classList.toggle('hidden', x!==id));
@@ -3122,13 +3152,13 @@
   }
   // each player keeps the controller they picked their hero with; if one controller picked both,
   // 2P gets another controller (or the other half of the keyboard)
-  const srcLabel=src=>src==='kbB'?'W A S D + SPACE':src==='kbA'?'ARROWS + /':src==='kb'?'THE KEYBOARD':src&&src.startsWith('pad')?'CONTROLLER '+(+src.slice(3)+1):'?';
+  const srcLabel=src=>src==='kbB'?'W A S D + SPACE':src==='kbA'?'ARROWS + /':src==='kb'?'THE KEYBOARD':src&&src.startsWith('pad')?'CONTROLLER '+(+src.slice(3)+1):src&&src.startsWith('phone')?'PHONE '+(+src.slice(5)+1):'?';
   // Two controllers: 1P = the first, 2P = the second. One controller: 1P has it, 2P the keyboard.
   // No controllers: 1P = W A S D + SPACE, 2P = ARROWS + /. Re-checked while picking, since a browser only
   // reports a controller once one of its buttons has been pressed.
   let padSig='';
   function assignSources(){
-    const pads=(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean).map(g=>'pad'+g.index);
+    const pads=[...phSources(), ...(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean).map(g=>'pad'+g.index)];
     const sig=pads.join(','); if(sig===padSig && P[0].src && P[1].src) return; padSig=sig;
     if(pads.length>=2){ P[0].src=pads[0]; P[1].src=pads[1]; }
     else if(pads.length===1){ P[0].src=pads[0]; P[1].src='kb'; }
@@ -3150,7 +3180,7 @@
     return out;
   }
   function resolveSources(){
-    const pads=(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean).map(g=>'pad'+g.index);
+    const pads=[...phSources(), ...(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean).map(g=>'pad'+g.index)];
     let a=P[0].src||pads[0]||'kbA', b=P[1].src;
     if(!b || b===a) b=pads.find(s=>s!==a) || (a==='kbA'?'kbB':'kbA');
     P[0].src=a; P[1].src=b;
@@ -3649,6 +3679,8 @@
       case 'statsNext': statsDone(); break;
       case 'restart': if(duel) startDuel(); else startGame(0); break;
       case 'minis': mini=null; openMini(); break;
+      case 'phone': openPhone(); break;
+      case 'phoneClose': closePhone(); break;
       case 'miniBack': mini=null; hideAll(); openAdmin({state:'TITLE'}); break;
       case 'miniGame': mini={game:el.dataset.g, level:'medium'}; openMiniDiff(); break;
       case 'miniDiff': mini.level=el.dataset.d==='2p'?null:el.dataset.d; openMiniHeroes(); break;
@@ -4272,6 +4304,8 @@
         menuNav(); if(pressed.back) duelBack(); break;
       case 'MINI':
         menuNav(); if(pressed.back){ sfx.select(); mini=null; hideAll(); openAdmin({state:'TITLE'}); } break;
+      case 'PHONE':
+        menuNav(); if(pressed.back){ sfx.select(); closePhone(); } break;
       case 'MINIDIFF':
         menuNav(); if(pressed.back){ sfx.select(); openMini(); } break;
       case 'ADMIN':
@@ -5932,6 +5966,8 @@
 
   /*@@WRESTLE@@*/
   /*@@GOLF@@*/
+  /*@@QRCODE@@*/
+  /*@@PHONE@@*/
 
   // =====================================================================
   //  MAIN LOOP

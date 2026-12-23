@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0b08">
+<title>Erosion Hero Controller</title>
+<!-- Phone controller for Erosion Hero: opened from the QR code on the game screen (operator menu > PHONE
+     CONTROLLER). Connects straight to the game over WebRTC; Firestore rooms/{code}/joins is the meeting point. -->
+<style>
+  @font-face{ font-family:'PS2P'; src:url(data:font/woff2;base64,@@FONT_WOFF2@@) format('woff2'); }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  html,body{ margin:0; height:100%; background:#0d0b08; color:#fff3c4; font-family:'PS2P',monospace; overflow:hidden; touch-action:none; }
+  #app{ position:fixed; inset:0; display:grid; grid-template-rows:auto 1fr; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header{ display:flex; justify-content:space-between; align-items:center; padding:10px 14px; font-size:11px; border-bottom:2px solid #3a2f22; background:#17130d; }
+  #who{ color:#ffd23a; } #st{ color:#c9c2b0; } #st.ok{ color:#5ac24a; } #st.bad{ color:#ff7a5a; }
+  main{ position:relative; display:flex; align-items:center; justify-content:space-between; padding:4vmin 6vmin; }
+  #pad{ position:relative; width:min(46vmin,260px); height:min(46vmin,260px); border-radius:50%; background:#1f1a12; border:3px solid #3a2f22; touch-action:none; }
+  #pad::before,#pad::after{ content:''; position:absolute; background:#2e271b; border-radius:8px; }
+  #pad::before{ left:35%; right:35%; top:8%; bottom:8%; } #pad::after{ top:35%; bottom:35%; left:8%; right:8%; }
+  #knob{ position:absolute; left:50%; top:50%; width:34%; height:34%; margin:-17% 0 0 -17%; border-radius:50%; background:#4a4030; border:3px solid #6b5c43; z-index:2; transition:transform .05s; }
+  .mid{ display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .small{ font-family:inherit; font-size:10px; color:#c9c2b0; background:#2a241a; border:2px solid #4a4030; border-radius:14px; padding:10px 14px; touch-action:none; }
+  .small.on{ background:#4a4030; color:#fff; }
+  .ab{ display:flex; gap:5vmin; align-items:center; }
+  .btn{ width:min(24vmin,120px); height:min(24vmin,120px); border-radius:50%; background:#b8231a; border:4px solid #5a0f0a; box-shadow:0 6px 0 #5a0f0a; color:#fff3c4; font-family:inherit; font-size:20px; touch-action:none; }
+  .btn.on{ transform:translateY(5px); box-shadow:0 1px 0 #5a0f0a; background:#e0362a; }
+  #b{ margin-top:12vmin; }
+  #msg{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; line-height:1.8; font-size:12px; padding:20px; background:rgba(13,11,8,.92); z-index:5; }
+  #msg.show{ display:flex; }
+  @media (orientation:portrait){
+    main{ flex-direction:column; justify-content:space-around; }
+    .mid{ flex-direction:row; order:3; }
+    #b{ margin-top:0; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span id="who">EROSION HERO</span><span id="st">CONNECTING&hellip;</span></header>
+  <main>
+    <div id="pad"><div id="knob"></div></div>
+    <div class="mid">
+      <button class="small" id="sel">SELECT</button>
+      <button class="small" id="sta">START</button>
+    </div>
+    <div class="ab">
+      <button class="btn" id="b">B</button>
+      <button class="btn" id="a">A</button>
+    </div>
+    <div id="msg"></div>
+  </main>
+</div>
+<script>
+(function(){
+  const CFG={apiKey:'@@FB_KEY@@', projectId:'@@FB_PROJECT@@'};
+  const BASE=`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents`;
+  const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+  const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+  const $=id=>document.getElementById(id);
+  const st={u:0,d:0,l:0,r:0,a:0,b:0,s:0,p:0};
+  let dc=null, open=false, lastSent='';
+  const status=(t,cls)=>{ $('st').textContent=t; $('st').className=cls||''; };
+  const msg=t=>{ $('msg').innerHTML=t||''; $('msg').classList.toggle('show', !!t); };
+  function send(force){
+    if(!open) return;
+    const s=JSON.stringify(st);
+    if(force || s!==lastSent){ try{ dc.send(s); lastSent=s; }catch(e){} }
+  }
+  setInterval(()=>send(true), 100);   // heartbeat (and resend: the channel drops late packets rather than wait)
+
+  // ---- buttons (multi-touch: each pointer is tracked on its own) ----
+  const hold=(el,k)=>{
+    const on=e=>{ e.preventDefault(); try{ el.setPointerCapture(e.pointerId); }catch(err){} st[k]=1; el.classList.add('on'); if(navigator.vibrate) navigator.vibrate(10); send(); };
+    const off=()=>{ st[k]=0; el.classList.remove('on'); send(); };
+    el.addEventListener('pointerdown', on);
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev, off));
+  };
+  hold($('a'),'a'); hold($('b'),'b'); hold($('sta'),'s'); hold($('sel'),'p');
+  // thumb pad: 8 directions from the angle the thumb is pushed
+  const pad=$('pad'), knob=$('knob'); let pid=null;
+  function padSet(x,y){
+    const r=pad.getBoundingClientRect(), R=r.width/2;
+    let dx=(x-(r.left+R))/R, dy=(y-(r.top+R))/R; const m=Math.hypot(dx,dy), lim=0.5;
+    knob.style.transform=`translate(${(m>lim?dx*lim/m:dx)*R}px,${(m>lim?dy*lim/m:dy)*R}px)`;
+    const on=m>0.22, k=0.383;
+    const was=st.u+','+st.d+','+st.l+','+st.r;
+    st.u=on&&dy/m<-k?1:0; st.d=on&&dy/m>k?1:0; st.l=on&&dx/m<-k?1:0; st.r=on&&dx/m>k?1:0;
+    if(was!==st.u+','+st.d+','+st.l+','+st.r && navigator.vibrate) navigator.vibrate(5);
+    send();
+  }
+  function padClear(){ pid=null; knob.style.transform=''; st.u=st.d=st.l=st.r=0; send(); }
+  pad.addEventListener('pointerdown', e=>{ e.preventDefault(); pid=e.pointerId; try{ pad.setPointerCapture(pid); }catch(err){} padSet(e.clientX,e.clientY); });
+  pad.addEventListener('pointermove', e=>{ if(e.pointerId===pid){ e.preventDefault(); padSet(e.clientX,e.clientY); } });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>pad.addEventListener(ev, e=>{ if(e.pointerId===pid) padClear(); }));
+  document.addEventListener('contextmenu', e=>e.preventDefault());
+  // keep the screen awake while playing, where the browser allows it
+  let lock=null; const wake=async()=>{ try{ if('wakeLock' in navigator && !lock) lock=await navigator.wakeLock.request('screen'); }catch(e){} };
+  document.addEventListener('pointerdown', wake, {once:true});
+
+  // ---- connect ----
+  const iceDone=pc=>new Promise(res=>{
+    if(pc.iceGatheringState==='complete') return res();
+    const t=setTimeout(res,3000);
+    pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } });
+  });
+  async function connect(){
+    if(room.length!==4){ status('NO CODE','bad'); msg('Scan the QR code on the game screen<br>(operator menu &rsaquo; PHONE CONTROLLER).'); return; }
+    msg(''); status('CONNECTING\u2026'); open=false;
+    const pc=new RTCPeerConnection({iceServers:ICE});
+    dc=pc.createDataChannel('pad',{ordered:false, maxRetransmits:0});
+    dc.onopen=()=>{ open=true; status('CONNECTED','ok'); send(true); };
+    dc.onmessage=m=>{ try{ const j=JSON.parse(m.data); if(j.slot!=null) $('who').textContent=(j.slot+1)+'P CONTROLLER'; }catch(e){} };
+    dc.onclose=()=>{ open=false; status('DISCONNECTED','bad'); msg('Disconnected.<br><br>Tap to reconnect.'); };
+    let doc=null;
+    try{
+      await pc.setLocalDescription(await pc.createOffer());
+      await iceDone(pc);
+      const r=await fetch(`${BASE}/rooms/${room}/joins?key=${CFG.apiKey}`, {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({fields:{offer:{stringValue:pc.localDescription.sdp}, t:{stringValue:new Date().toISOString()}}})});
+      if(!r.ok) throw new Error(r.status===403?'The game\u2019s online setup isn\u2019t finished (Firebase rules).':'Couldn\u2019t reach the game ('+r.status+').');
+      doc=(await r.json()).name;
+      // wait for the game to answer (it checks every 1.5 s while its PHONE CONTROLLER screen is open)
+      const t0=Date.now();
+      while(Date.now()-t0<30000){
+        await new Promise(s=>setTimeout(s,1000));
+        const g=await fetch(`https://firestore.googleapis.com/v1/${doc}?key=${CFG.apiKey}`);
+        if(!g.ok) continue;
+        const f=(await g.json()).fields||{};
+        if(f.answer){ await pc.setRemoteDescription({type:'answer', sdp:f.answer.stringValue}); break; }
+      }
+      if(!pc.remoteDescription) throw new Error('The game didn\u2019t answer.<br>Is its PHONE CONTROLLER screen open?');
+      const t1=Date.now(); while(!open && Date.now()-t1<15000) await new Promise(s=>setTimeout(s,200));
+      if(!open) throw new Error('Couldn\u2019t connect to the game.<br>Try the same Wi-Fi as the game.');
+    }catch(e){
+      try{ pc.close(); }catch(err){}
+      status('NOT CONNECTED','bad'); msg((e.message||'Couldn\u2019t connect.')+'<br><br>Tap to try again.');
+    }
+    if(doc) fetch(`https://firestore.googleapis.com/v1/${doc}?key=${CFG.apiKey}`,{method:'DELETE'}).catch(()=>{});   // tidy up the meeting point
+  }
+  $('msg').addEventListener('pointerdown', e=>{ e.preventDefault(); connect(); });
+  connect();
+})();
+</script>
+</body>
+</html>

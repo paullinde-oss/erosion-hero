@@ -61,8 +61,25 @@ One-time Firebase setup for online deletes:
 3. Authentication → **Settings** → User actions → turn **off** "Enable create (sign-up)", so nobody else can create accounts.
 4. Firestore → **Rules**: add `allow delete: if request.auth != null && request.auth.uid == '<that UID>';` to `match /scores/{id}` and keep `allow update: if false;`. Publish.
 
-## Stakes Only (secret 2-player duel, operator menu)
-A just-for-fun mode for BMP Supplies staff. Open the operator menu (helmet, PIN) and choose **STAKES ONLY → PLAY**.
+## Mini Games (operator menu)
+Helmet → PIN → **MINI GAMES → PLAY** lists the mini games: **Stakes Only**, **BMP Wrestle Fest** and **BMP Open** (golf). Pick one, then **EASY / MEDIUM / HARD** (1 player vs the CPU) or **2 PLAYERS**, then heroes. Heroes a game can't use are greyed out (Wrestle Fest: Hogan or Brett; BMP Open: Tiger or Happy). Vs the CPU, the CPU takes the other hero of the pair (Stakes Only: a random hero). The ending reads YOU WIN! or CPU WINS!. To add a game: a row in `#miniScreen` and an entry in `MINI_GAMES` (src/game.html).
+
+## Phone controller (operator menu)
+Helmet → PIN → **PHONE CONTROLLER → CONNECT** shows a QR code. Scanning it opens `pad.html` on the phone (D-pad, A, B, START, SELECT), which connects straight to the game (WebRTC). The first phone is 1P, the second 2P; they work everywhere a USB controller does. Keep that screen open until the phones say CONNECTED. Needs internet on both; same Wi-Fi works best (some locked-down Wi-Fi blocks it).
+
+One-time Firebase setup (Firestore → Rules), next to `match /scores/{id}`:
+```
+match /rooms/{room}/joins/{id} {
+  allow read, delete: if true;
+  allow create: if request.resource.data.keys().hasOnly(['offer','t'])
+                && request.resource.data.offer is string && request.resource.data.offer.size() < 20000;
+  allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer'])
+                && request.resource.data.answer is string && request.resource.data.answer.size() < 20000;
+}
+```
+
+## Stakes Only (Mini Games)
+A just-for-fun mode for BMP Supplies staff, under **MINI GAMES**.
 - Both players pick at the same time (same as 2-player mode). Every hero is unlocked, cheat-code heroes included, and the two must be different.
 - The arena is Main Street with the street frozen: no drains, no Inspector. Cars and BMP trucks drive slowly from both sides (top lane right-to-left, bottom lane left-to-right).
 - D-pad (or WASD / arrows) moves. **A** (or Space / `/`) throws a blanket stake the way you're facing. After each throw, a reload bar above your hero's head fills over about 1.2 s and flashes green with a click when ready. Pressing early does nothing, so time your shots.
