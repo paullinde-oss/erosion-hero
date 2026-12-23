@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""BMP Open (golf) art -> src/golf_sprites.js (GOLF_SRC).
+
+Input: art/hq/golf/*.png (sheets on flat #FF00FF from Grok) and art/hq/golf/tex/tex_*.png (seamless 1024 textures).
+Each sheet is split into its objects (connected shapes; nearby bits such as a ball or a club head are merged
+into the nearest figure until the sheet has the expected number of frames), keyed, cropped and stored as webp.
+
+Frame metadata (logical px, the game draws at 256x240): w, h = drawn size; ox, oy = top-left of the crop
+relative to the sheet's anchor point (feet: bottom centre of the figure), so frames line up when animated.
+"""
+import io, base64, json, pathlib
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+root = pathlib.Path(__file__).resolve().parent.parent
+G = root / "art" / "hq" / "golf"
+
+def b64(im, q=88, lossless=False):
+    b = io.BytesIO()
+    if lossless: im.save(b, "WEBP", lossless=True, method=6)
+    else: im.save(b, "WEBP", quality=q, alpha_quality=100, method=6)
+    return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+
+def keyed(path):
+    a = np.asarray(Image.open(path).convert("RGB")).astype(int)
+    d = np.abs(a[..., 0] - 255) + a[..., 1] + np.abs(a[..., 2] - 255)
+    m = d > 90
+    # despill: pinkish fringe pixels touching the background
+    for _ in range(2):
+        edge = m & ~ndimage.binary_erosion(m)
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        pink = (r - g > 28) & (b - g > 28) & (np.abs(r - b) < 70)
+        m &= ~(edge & pink)
+    return a.astype(np.uint8), m
+
+def objects(m, n, force=(), slots=False):
+    """n objects as (box, mask): connected shapes, then merge the closest pair until n remain.
+    force: (x0, x1, side) = a loose bit whose centre is in x0..x1 joins the nearest shape on that side
+    (Grok sometimes floats a club away from the golfer holding it)."""
+    lab, k = ndimage.label(ndimage.binary_dilation(m, iterations=2))
+    sl = ndimage.find_objects(lab)
+    area = ndimage.sum(m, lab, range(1, k + 1))
+    grp = [{"box": [s[0].start, s[1].start, s[0].stop, s[1].stop], "ids": [i + 1]} for i, s in enumerate(sl) if area[i] > 12]
+    def join(a, b):
+        a["box"] = [min(a["box"][0], b["box"][0]), min(a["box"][1], b["box"][1]), max(a["box"][2], b["box"][2]), max(a["box"][3], b["box"][3])]
+        a["ids"] += b["ids"]
+    cx = lambda g: (g["box"][1] + g["box"][3]) / 2
+    for x0, x1, side in force:
+        for g in [g for g in grp if x0 <= cx(g) <= x1]:
+            cand = [h for h in grp if h is not g and ((cx(h) > cx(g)) if side == "right" else (cx(h) < cx(g)))]
+            h = min(cand, key=lambda h: abs(cx(h) - cx(g))); join(h, g); grp.remove(g)
+    def gap(a, b):
+        a, b = a["box"], b["box"]
+        dy = max(0, max(a[0], b[0]) - min(a[2], b[2])); dx = max(0, max(a[1], b[1]) - min(a[3], b[3]))
+        return (dx * dx + dy * dy) ** 0.5
+    if slots:                               # evenly spaced frames: everything in a frame's slot belongs to it
+        W = m.shape[1] / n; by = {}
+        for g in grp: by.setdefault(min(n - 1, int(cx(g) // W)), []).append(g)
+        grp = []
+        for k in sorted(by):
+            g0 = by[k][0]
+            for g in by[k][1:]: join(g0, g)
+            grp.append(g0)
+    while len(grp) > n:
+        best = None
+        for i in range(len(grp)):
+            for j in range(i + 1, len(grp)):
+                g = gap(grp[i], grp[j])
+                if best is None or g < best[0]: best = (g, i, j)
+        _, i, j = best; join(grp[i], grp[j]); del grp[j]
+    if len(grp) != n: raise SystemExit(f"expected {n} objects, found {len(grp)}")
+    return [(g["box"], m & np.isin(lab, g["ids"])) for g in grp]
+
+def crop(a, m, box, scale):
+    y0, x0, y1, x1 = box
+    sub = a[y0:y1, x0:x1].astype(float); mm = m[y0:y1, x0:x1]
+    p = np.dstack([sub * mm[..., None], mm * 255.0]).astype(np.uint8)
+    w2, h2 = max(1, round((x1 - x0) * scale)), max(1, round((y1 - y0) * scale))
+    q = np.asarray(Image.fromarray(p, "RGBA").resize((w2, h2), Image.BOX if scale < 1 else Image.NEAREST)).astype(float)
+    A = q[..., 3]; rgb = np.clip(q[..., :3] * 255 / np.maximum(A[..., None], 1), 0, 255)
+    return Image.fromarray(np.dstack([rgb, np.where(A > 110, 255, 0)]).astype(np.uint8), "RGBA")
+
+def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=False):
+    """frames of one sheet. logical_h: drawn height of the tallest frame (the reference size for the sheet)."""
+    a, m = keyed(G / f"{name}.png")
+    objs = objects(m, n, force, slots)
+    if rows == 1: objs.sort(key=lambda o: (o[0][1] + o[0][3]) / 2)
+    else:
+        objs.sort(key=lambda o: (o[0][0] + o[0][2]) / 2)
+        per = n // rows; objs = sum([sorted(objs[r * per:(r + 1) * per], key=lambda o: o[0][1]) for r in range(rows)], [])
+    boxes = [o[0] for o in objs]
+    ref = max(b[2] - b[0] for b in boxes)
+    k = logical_h / ref                     # source px -> logical px
+    s = min(1.0, k * store)                 # source px -> stored px (never upscale)
+    base = max(b[2] for b in boxes) if rows == 1 else None
+    out = []; last_off = 0
+    for b, om in objs:
+        y0, x0, y1, x1 = b; mm = om[y0:y1, x0:x1]
+        if anchor == "ball":                # the golf ball at his feet (frames after impact: same offset from the feet)
+            low = mm[int(mm.shape[0] * 0.9):]; xs = np.nonzero(low.any(0))[0]; fx = x0 + (xs.min() + xs.max()) / 2
+            wh = mm & (a[y0:y1, x0:x1].astype(int).min(2) > 200); wh[:int(mm.shape[0] * 0.8)] = False
+            blab, _ = ndimage.label(wh); balls = []
+            for i, sl in enumerate(ndimage.find_objects(blab)):
+                h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+                if (blab[sl] == i + 1).sum() > 100 and 0.6 < w / h < 1.6: balls.append(x0 + (sl[1].start + sl[1].stop) / 2)
+            if balls: last_off = max(balls) - fx
+            ax = fx + last_off; ay = base
+        elif anchor == "feet":                # bottom-centre of the figure's lowest rows (the feet)
+            low = mm[int(mm.shape[0] * 0.9):]; xs = np.nonzero(low.any(0))[0]
+            ax = x0 + (xs.min() + xs.max()) / 2 if len(xs) else (x0 + x1) / 2
+            ay = base if base is not None else y1
+        else: ax, ay = (x0 + x1) / 2, y1
+        im = crop(a, om, b, s)
+        out.append({"src": b64(im), "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2),
+                    "ox": round((x0 - ax) * k, 2), "oy": round((y0 - ay) * k, 2)})
+    print(f"{name}: {n} frames, ref {ref}px -> {logical_h} logical, stored x{s:.2f}")
+    return out
+
+def picture(name, size, q=86, magenta=False):
+    im = Image.open(G / f"{name}.png").convert("RGB")
+    if magenta:
+        a, m = keyed(G / f"{name}.png"); ys, xs = np.nonzero(m)
+        im = crop(a, m, (ys.min(), xs.min(), ys.max() + 1, xs.max() + 1), 1.0)
+    im = im.resize(size, Image.LANCZOS if not magenta else Image.BOX)
+    return b64(im, q)
+
+def texture(name, size=128):
+    im = Image.open(G / "tex" / f"{name}.png").convert("RGB").resize((size, size), Image.BOX)
+    return b64(im, 90)
+
+out = {
+    # golfers (seen from behind for full shots; side view for putts; facing the camera for reactions)
+    "tiger": {"swing": sheet("golf_tiger_swing", 6, 92, anchor="ball"), "putt": sheet("golf_tiger_putt", 4, 60),
+              "react": sheet("golf_tiger_react", 6, 60)},
+    "happy": {"swing": sheet("golf_happy_swing", 6, 92, anchor="ball"), "drive": sheet("golf_happy_drive", 6, 92, anchor="ball", slots=True, force=[(985, 1070, "right")]),
+              "side": sheet("golf_happy_drive_side", 6, 60), "putt": sheet("golf_happy_putt", 4, 60),
+              "react": sheet("golf_happy_react", 6, 60)},
+    "clubs": sheet("golf_clubs", 12, 22, rows=2, anchor="box"),
+    "trees": sheet("golf_trees", 6, 64, anchor="box"),
+    "flag": sheet("golf_flag", 3, 48, anchor="box"),
+    "props": sheet("golf_props", 9, 20, anchor="box"),
+    "gallery": sheet("golf_gallery", 2, 26, anchor="box"),
+    "sock": sheet("golf_windsock", 3, 22, anchor="box"),
+    "ballroll": sheet("golf_ball_closeup", 4, 16, anchor="box"),
+    "spin": picture("golf_ball_spin", (96, 96), magenta=True),
+    "sky": picture("golf_sky", (1024, 288), 84),
+    "title": picture("golf_title", (512, 512), 84),
+    "cup": picture("golf_cup_closeup", (512, 512), 84),
+    "card": picture("golf_scorecard_bg", (256, 256), 84),
+    "tex": {k: texture("tex_" + k) for k in ["tee", "fairway", "fringe", "green", "rough", "deeprough", "sand", "oob",
+                                               "water_1", "water_2", "water_3"]},
+}
+js = "// BMP Open golf art (tools/pack_golf.py)\nconst GOLF_SRC = " + json.dumps(out, separators=(",", ":")) + ";\n"
+(root / "src" / "golf_sprites.js").write_text(js)
+print(f"wrote src/golf_sprites.js ({len(js) / 1024:.0f} KB)")
