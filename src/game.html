@@ -2783,8 +2783,7 @@
     // heroes: walk anywhere on the road, face the way they move, A throws a stake that way
     eachP(()=>{
       const v=inputVec();
-      if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
-      else if(v.y<0) player.facing='up'; else if(v.y>0) player.facing='down';
+      if(v.x||v.y) player.facing=faceOf(v);
       player.moving=(v.x!==0||v.y!==0);
       if(player.moving) player.animTime+=dt; else player.animTime=0;
       player.x=clamp(player.x+v.x*player.speed*dt, 2, VIEW_W-2-player.w);
@@ -3755,8 +3754,7 @@
   // =====================================================================
   function updatePlayer(dt){
     const v=inputVec();
-    if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
-    else if(v.y<0) player.facing='up'; else if(v.y>0) player.facing='down';
+    if(v.x||v.y) player.facing=faceOf(v);
 
     const centerCol=Math.floor((player.x+player.w/2)/TILE);
     const centerRow=Math.floor((player.y+player.h/2)/TILE);
@@ -3976,6 +3974,9 @@
     cover:['HMPH. NOT BAD.','...FINE.','LUCKY.','I\'LL ALLOW IT.','SEAMS LOOK OK.\nFOR NOW.','NICE STAKE\nPATTERN...'],
     roll:['IS THAT A\n16\' ROLL?!','THAT BETTER BE\nAPPROVED!']
   };
+  // facing from a move vector: the bigger axis wins (the phone stick is analog, so "straight down" still
+  // has a little x in it); an exact diagonal (keyboard/pad) keeps the side view
+  function faceOf(v){ return Math.abs(v.x)>=Math.abs(v.y) ? (v.x<0?'left':'right') : (v.y<0?'up':'down'); }
   const pick=a=>a[(Math.random()*a.length)|0];
   function inspSay(ins, kind, force){
     if(!ins) return;
@@ -4076,8 +4077,7 @@
     eachP(()=>{
     player.sliding=false;
     const v=inputVec();
-    if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
-    else if(v.y<0) player.facing='up'; else if(v.y>0) player.facing='down';
+    if(v.x||v.y) player.facing=faceOf(v);
     player.moving=(v.x!==0||v.y!==0);
     if(player.moving) player.animTime+=dt; else player.animTime=0;
 
@@ -5437,8 +5437,7 @@
     eachP(()=>{
     const v=inputVec();
     // with no input the hero keeps trudging uphill with the scroll
-    if(v.x<0) player.facing='left'; else if(v.x>0) player.facing='right';
-    else if(v.y>0) player.facing='down'; else player.facing='up';
+    player.facing=(v.x||v.y)?faceOf(v):'up';
     player.moving=true; player.animTime+=dt;
     // slick with runoff: let go of up/down and the hero starts sliding back down the hill, picking up
     // speed over about a second; climbing is slower than walking, going downhill a little quicker
@@ -6083,7 +6082,7 @@
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
     duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaSave(){ startSaveFlow(); }, qaSay(t){ const o=heroObjs()[0]; heroSay(o,[t]); o.sayT=60; }, get te(){ return textEntry && {label:textEntry.label, who:textEntry.who, chars:textEntry.chars.join(','), cursor:textEntry.cursor}; }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaGolf(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='tiger'); P[1].hero=CREW.find(c=>c.id==='happy'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get gf(){ return gf && {phase:gf.phase, page:gf.page, hole:gf.hole, turn:gf.turn, card:gf.card, aim:gf.aim, wind:gf.wind, msg:gf.msg&&gf.msg.text, close:!!gf.close, pl:gf.pl.map(q=>({x:Math.round(q.x*10)/10, y:Math.round(q.y*10)/10, lie:q.lie, club:q.club, strokes:q.strokes, done:q.done, scores:q.scores.slice(), dist:gf.H?Math.round(gfPinDist(q)*10)/10:null})), shot:gf.shot&&{carry:gf.shot.carry, x:gf.shot.x, y:gf.shot.y, z:gf.shot.z}}; }, gfHole(i){ gfStartHole(i); }, get gfHoles(){ return GF_HOLES; }, get gfPin(){ return gf&&gf.H&&gf.H.pin; }, gfSet(i,o){ Object.assign(gf.pl[i],o); }, gfState(o){ Object.assign(gf,o); }, gfShoot(power,err){ gfHit(power,err); gf.phase='swing'; gf.t=0; gf.swingT=0; }, gfPuttNow(power){ gfPutt(power); }, gfNext(){ gfNextTurn(); }, gfEnd(){ gfHoleEnd(); }, gfFinal(){ gfFinal(); }, qaAdmin(){ openAdmin({state:'TITLE'}); }, get mini(){ return mini && {...mini, cpu:P.map(p=>!!p.cpu), heroes:P.map(p=>p.hero.id), lives:P.map(p=>p.lives)}; }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
-    get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
+    get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir, facing:player.facing}; }
   };
 
   applySettings();
