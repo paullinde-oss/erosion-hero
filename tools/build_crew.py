@@ -32,6 +32,7 @@ CREW = [  # id, name, line shown on the select screen
     ("donald", "DONALD", "Lays the best blankets. Tremendous blankets."),
     ("happy", "HAPPY", "Coco blanket, straw blanket, who gives a sh*t?"),
     ("elvis", "ELVIS", "Thank you. Thank you very much. Now let's blanket that slope."),
+    ("obama", "OBAMA", "Yes we can. Cover every slope, that is."),
 ]
 # select-grid face crop (fractions of the portrait); default is the top of the portrait
 FACE_BOX = {"oprah": (0.22, 0.29, 0.78, 0.85)}  # her portrait has a speech bubble up top
