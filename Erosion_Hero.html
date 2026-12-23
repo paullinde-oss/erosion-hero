@@ -6493,10 +6493,14 @@ const GOLF_HOLES = [
   // =====================================================================
   // Operator PIN (default 123, changeable in the menu). Digits: UP/DOWN, A next, B back; or type / tap.
   let pin=null;
+  let pinOk=false;   // the right PIN was entered: no PIN again until the page is reloaded (kept in memory only)
   function openPin(mode){
     if(state==='PIN' || (state==='ADMIN' && mode!=='set')) return;
     if(mode==='unlock' && (state==='PLAYING'||state==='COUNTDOWN')) pauseGame();
     pin={mode, digits:[0,0,0], cursor:0, back:{state, overlay:currentOverlay?currentOverlay.id:null}};
+    if(mode==='unlock' && pinOk){   // PIN already entered since this page was loaded: straight in
+      const b=pin.back; pin=null; qaMode=true; openAdmin(b); return;
+    }
     if(mode==='set') pin.back={state:'ADMIN', overlay:'adminScreen'};
     $('pinTitle').textContent=mode==='set'?'NEW PIN':'OPERATOR PIN';
     $('pinMsg').textContent='';
@@ -6523,11 +6527,11 @@ const GOLF_HOLES = [
   function pinSubmit(){
     const code=pin.digits.join('');
     if(pin.mode==='set'){
-      settings.pin=code; saveSettings(); sfx.cover();
+      settings.pin=code; saveSettings(); sfx.cover(); pinOk=true;
       pin=null; state='ADMIN'; show('adminScreen'); applySettings(); return;
     }
     if(code===String(settings.pin||'123')){
-      const b=pin.back; pin=null; qaMode=true;
+      const b=pin.back; pin=null; qaMode=true; pinOk=true;
       state=b.state; currentOverlay=b.overlay?$(b.overlay):null;
       openAdmin(b);
       return;
