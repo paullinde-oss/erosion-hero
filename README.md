@@ -87,7 +87,7 @@ A just-for-fun mode for BMP Supplies staff, under **MINI GAMES**.
 - Last player standing wins: a "WINS!" pop-up, then the winner's Job Well Done bar scene, then REMATCH / NEW HEROES / BACK (to the operator menu). Nothing is saved to a leaderboard.
 
 ## Retro USB controller (NES style)
-Generic USB pads number their buttons differently. Once per laptop: operator menu → CONTROLLER → press A, then B. After that A selects and lays blankets; B goes back (and also lays blankets during play). Start pauses.
+Generic USB pads number their buttons differently, and the browser can list two pads in either order. Once per laptop: operator menu → **CONTROLLER SETUP** → 1P presses **A** then **B** on their controller, then 2P presses **A** on the other one (with one controller, press any keyboard key to finish). That controller is always 1P and the other 2P (matched by name and USB slot), and A/B are learned. After that A selects and lays blankets; B goes back (and also lays blankets during play). Start pauses.
 
 ## Character select
 After PRESS START, players pick from the six-person crew (Daryl, Sheryl, Marcus, Tanya, Rosa, Kenji). Below the crew, **UNLOCK SECRET HEROES** opens a second page of guest stars (Mike, Wayne, Oprah, Donald, Taylor, Tom, Hogan, Tiger, Dolly, Jim (BMP Supplies' founder), Brett and Serena). Ralph, Chief and Rosie (the Riveter) are hidden: enter UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT on the Secret Heroes page to reveal them; they lock again when the game returns to the title. In the operator menu, SECRET HEROES → LOCKED keeps the button visible but locked. The leaderboard shows each player's face. Names and one-line bios are in `tools/build_crew.py`; the secret list is `SECRET_IDS` in `src/game.html`.

@@ -475,6 +475,7 @@
   .ph-help{ line-height:1.6; color:#fff3c4; }
   .ph-code b{ color:#ffd23a; font-size:calc(var(--u)*8); letter-spacing:.1em; }
   .ph-slot b{ color:#8a8170; } .ph-slot b.on{ color:#5ac24a; }
+  .p1c{ color:#ff3a1a; } .p2c{ color:#3a8dff; }
   .ph-msg{ color:#ff7a5a; min-height:1em; }
   .cs-cell.off{ background:#30344a; border-color:#5a5f78; }
   .cs-cell.off img{ opacity:.28; filter:grayscale(1); }   /* Mini Games: heroes who aren't in this game */
@@ -935,7 +936,7 @@
         <div class="admin-row"><span>MINI GAMES</span><button class="btn" data-act="minis">PLAY</button></div>
         <div class="admin-row"><span>EVENT MODE</span><button class="btn" data-act="mode" id="modeBtn"></button></div>
         <div class="admin-row"><span>PHONE CONTROLLER</span><button class="btn" data-act="phone">CONNECT</button></div>
-        <div class="admin-row"><span>CONTROLLER</span><button class="btn" data-act="padSetup" id="padBtn">SET UP A / B</button></div>
+        <div class="admin-row"><span>CONTROLLER SETUP</span><button class="btn" data-act="padSetup" id="padBtn">SET UP</button></div>
         <div class="admin-row"><span>SECRET HEROES</span><button class="btn" data-act="toggle" data-key="secretHeroes"></button></div>
         <div class="admin-row"><span>MUSIC</span><button class="btn" data-act="toggle" data-key="music"></button></div>
         <div class="admin-row"><span>SOUND FX</span><button class="btn" data-act="toggle" data-key="sfx"></button></div>
@@ -1197,7 +1198,7 @@
   //  SETTINGS (operator menu, persisted on this device)
   // =====================================================================
   const SETTINGS_KEY='erosionHeroSettings_v1';
-  const settings=Object.assign({prize:'', music:true, sfx:true, idleReset:true, mode:'public', secretHeroes:true, pin:'123', leadsExportedAt:null, padA:null, padB:null}, (()=>{
+  const settings=Object.assign({prize:'', music:true, sfx:true, idleReset:true, mode:'public', secretHeroes:true, pin:'123', leadsExportedAt:null, padA:null, padB:null, pad1:null, pad2:null}, (()=>{
     try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); }catch(e){ return {}; }
   })());
   function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }catch(e){} }
@@ -1239,7 +1240,7 @@
     document.querySelectorAll('[data-act="toggle"]').forEach(b=>{ b.textContent=settings[b.dataset.key]?(b.dataset.key==='secretHeroes'?'UNLOCKED':'ON'):(b.dataset.key==='secretHeroes'?'LOCKED':'OFF'); });
     $('modeBtn').textContent=settings.mode==='show'?'CONFERENCE':'PUBLIC';
     $('modeBadge').classList.toggle('hidden', settings.mode!=='show');
-    $('padBtn').textContent=settings.padA!=null?`A=${settings.padA} B=${settings.padB}`:'SET UP A / B';
+    $('padBtn').textContent=settings.pad1&&settings.pad2?'1P + 2P SET':settings.padA!=null?'1P SET':'SET UP';
   }
 
   // =====================================================================
@@ -1772,7 +1773,7 @@
       if(B(14)||ax<-0.5) padHeld.left=true;
       if(B(15)||ax>0.5) padHeld.right=true;
       if(padSetup){ padSetupScan(gp); continue; }       // setup reads raw buttons only
-      if(padMute){ if(gp.buttons.some(b=>b&&b.pressed)) continue; padMute=false; }  // wait for release after setup
+      if(padMute) continue;   // after setup: ignore every pad until all their buttons are let go (cleared below)
       if(settings.padA!=null){                      // learned NES-style layout: A = action, B = back
         if(B(settings.padA)) padHeld.action=true;
         if(B(settings.padB)) padHeld.back=true;
@@ -1780,6 +1781,7 @@
       if(B(9)) padHeld.start=true;
       if(B(8)) padHeld.pause=true;
     }
+    if(padMute && ![...pads].some(g=>g && g.buttons.some(b=>b&&b.pressed))) padMute=false;
     phFeed(padHeld);   // phones connected as controllers (operator menu > PHONE CONTROLLER)
     BTNS.forEach(b=>{ sig+=padHeld[b]?'1':'0'; });
     if(sig!==padPrevSig){ if(sig.indexOf('1')>=0){ markInput(); usePhysicalControls(); Snd.unlock(); } padPrevSig=sig; }
@@ -3158,7 +3160,7 @@
   // reports a controller once one of its buttons has been pressed.
   let padSig='';
   function assignSources(){
-    const pads=[...phSources(), ...(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean).map(g=>'pad'+g.index)];
+    const pads=[...phSources(), ...padOrder()];
     const sig=pads.join(','); if(sig===padSig && P[0].src && P[1].src) return; padSig=sig;
     if(pads.length>=2){ P[0].src=pads[0]; P[1].src=pads[1]; }
     else if(pads.length===1){ P[0].src=pads[0]; P[1].src='kb'; }
@@ -3180,7 +3182,7 @@
     return out;
   }
   function resolveSources(){
-    const pads=[...phSources(), ...(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean).map(g=>'pad'+g.index)];
+    const pads=[...phSources(), ...padOrder()];
     let a=P[0].src||pads[0]||'kbA', b=P[1].src;
     if(!b || b===a) b=pads.find(s=>s!==a) || (a==='kbA'?'kbB':'kbA');
     P[0].src=a; P[1].src=b;
@@ -3274,22 +3276,50 @@
 
   // ---------- controller setup: learn which buttons are A and B ----------
   let padSetup=null, padMute=false;
+  // Controller setup: 1P presses A then B on their controller (that pad becomes 1P, and A/B are learned),
+  // then 2P presses A on the other controller (that pad becomes 2P). Saved on this computer.
+  const padCount=()=>(navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[]).length;
+  function padSetupStatus(){
+    const n=padCount();
+    $('padStatus').textContent=n?`${n} controller${n>1?'s':''} found.`:'No controller detected yet. Plug it in and press a button.';
+  }
   function openPadSetup(){
-    padSetup={step:'A', prev:null}; preAdmin=preAdmin||{state:'TITLE'};
+    padSetup={step:'A', prev:{}}; preAdmin=preAdmin||{state:'TITLE'};
     state='PADSETUP'; show('padScreen');
-    $('padPrompt').innerHTML='PRESS THE <b>A</b> BUTTON';
-    const pads=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];
-    $('padStatus').textContent=pads.length?('Controller found: '+pads[0].id.slice(0,40)):'No controller detected yet. Plug it in and press a button.';
+    $('padPrompt').innerHTML='<span class="p1c">1P</span>: PRESS <b>A</b> ON YOUR CONTROLLER';
+    padSetupStatus();
   }
   function padSetupScan(gp){
-    const now=gp.buttons.map(b=>!!(b&&b.pressed));
-    if(!padSetup.prev){ padSetup.prev=now; return; }
-    const i=now.findIndex((v,k)=>v && !padSetup.prev[k]);
-    padSetup.prev=now;
-    $('padStatus').textContent='Controller found: '+gp.id.slice(0,40);
+    const now=gp.buttons.map(b=>!!(b&&b.pressed)), prev=padSetup.prev[gp.index];
+    padSetup.prev[gp.index]=now;
+    if(!prev) return;
+    const i=now.findIndex((v,k)=>v && !prev[k]);
+    padSetupStatus();
     if(i<0) return;
-    if(padSetup.step==='A'){ padSetup.a=i; padSetup.step='B'; $('padPrompt').innerHTML='NOW PRESS THE <b>B</b> BUTTON'; sfx.blip(); }
-    else if(i!==padSetup.a){ settings.padA=padSetup.a; settings.padB=i; saveSettings(); sfx.cover(); closePadSetup(); }
+    const me={id:gp.id, index:gp.index};
+    if(padSetup.step==='A'){ padSetup.a=i; padSetup.pad=gp.index; padSetup.step='B'; $('padPrompt').innerHTML='<span class="p1c">1P</span>: NOW PRESS <b>B</b>'; sfx.blip(); }
+    else if(padSetup.step==='B'){
+      if(gp.index!==padSetup.pad || i===padSetup.a) return;
+      settings.padA=padSetup.a; settings.padB=i; settings.pad1=me; settings.pad2=null; saveSettings(); sfx.cover();
+      if(padCount()<2){ closePadSetup(); return; }
+      padSetup.step='P2'; $('padPrompt').innerHTML='<span class="p2c">2P</span>: PRESS <b>A</b> ON THE OTHER CONTROLLER';
+      $('padStatus').textContent='Only one player? Press any key on the keyboard to finish.';
+    }
+    else if(padSetup.step==='P2'){
+      if(gp.index===padSetup.pad) return;
+      settings.pad2=me; saveSettings(); sfx.cover(); closePadSetup();
+    }
+  }
+  // connected controllers in player order: the 1P and 2P pads from CONTROLLER SETUP first (matched by name and
+  // slot, or by name alone if it moved slot), then any others
+  function padOrder(){
+    const pads=(navigator.getGamepads?[...navigator.getGamepads()]:[]).filter(Boolean), out=[];
+    const pick=w=>{ if(!w) return; const left=pads.filter(g=>!out.includes(g));
+      const g=left.find(g=>g.id===w.id && g.index===w.index) || (left.filter(g=>g.id===w.id).length===1 ? left.find(g=>g.id===w.id) : null);
+      if(g) out.push(g); };
+    pick(settings.pad1); pick(settings.pad2);
+    for(const g of pads) if(!out.includes(g)) out.push(g);
+    return out.map(g=>'pad'+g.index);
   }
   function closePadSetup(){ padSetup=null; padMute=true; state='ADMIN'; show('adminScreen'); applySettings(); }
 
