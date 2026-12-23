@@ -3031,7 +3031,7 @@
   }
   // ---------- character select ----------
   // Main crew on the first page; guest stars behind "UNLOCK SECRET HEROES" (operator menu can lock them).
-  const SECRET_IDS=['mike','wayne','oprah','donald','taylor','tom','hogan','tiger','dolly','jim','brett','serena','happy','elvis','obama'];   // (a hero without art yet is skipped)
+  const SECRET_IDS=['mike','wayne','oprah','donald','taylor','tom','hogan','tiger','dolly','jim','brett','serena','happy','elvis','obama','chunli'];   // (a hero without art yet is skipped)
   // Cheat-code heroes: hidden from the Secret Heroes page until UP UP DOWN DOWN LEFT RIGHT LEFT RIGHT is entered
   // there. They lock again when the game returns to the title, so the next player doesn't see them.
   const CODE_IDS=['ralph','chief','rosie'], CHEAT=['up','up','down','down','left','right','left','right'];
@@ -3887,7 +3887,8 @@
     chief:["ROLL\nOUT!"], brett:["GAME\nTIME!"], tom:["LET'S\nROLL!"],
     happy:["YOU'RE GONNA\nDIE, EROSION!","IT'S ALL IN\nTHE HIPS!","TAP IT\nIN!"],
     elvis:["ROCK AND\nROLL, BABY!","THANK YOU,\nVERY MUCH!","HUNKA HUNKA\nROLL LOVE!","ALL SHOOK\nUP!"],
-    obama:["YES WE\nCAN!","LET ME BE\nCLEAR...","THAT'S CHANGE\nWE NEED!","FOUR MORE\nROLLS!"]
+    obama:["YES WE\nCAN!","LET ME BE\nCLEAR...","THAT'S CHANGE\nWE NEED!","FOUR MORE\nROLLS!"],
+    chunli:["YUP!\nYUP! YUP!","HUNDRED\nBLANKET ROLL!","I'M THE STRONGEST\nROLLER IN THE WORLD!","SPINNING\nBLANKET KICK!"]
   };
   function heroOf(o){ return coop ? (P.find(p=>p.o===o)||{}).hero : HERO; }
   function heroSay(o, lines){ o.say=pick(lines); o.sayT=1.0; }
