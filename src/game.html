@@ -465,6 +465,8 @@
   #charScreen.p2 .cs-cell.sel, #charScreen.p2 .cs-wide.sel{ outline-color:#3a8dff; }
   #charScreen.p2 .cs-cell.sel::after{ content:'2P'; background:#3a8dff; }
   .cs-cell.taken img{ opacity:.35; filter:grayscale(1); }
+  .cs-cell.off{ background:#30344a; border-color:#5a5f78; }
+  .cs-cell.off img{ opacity:.28; filter:grayscale(1); }   /* Mini Games: heroes who aren't in this game */
   .cs-cell.taken::before{ content:'1P'; position:absolute; bottom:0; right:0; font-size:calc(var(--u)*7); line-height:1; padding:calc(var(--u)*1.5) calc(var(--u)*2); background:#ff3a1a; color:#fff; }
   .cs-cell.shake{ animation:csShake .3s; }
   /* 2 players pick at the same time: red 1P cursor, blue 2P cursor, each on its own controller */
@@ -814,6 +816,32 @@
     </div>
   </div>
 
+  <!-- MINI GAMES (operator menu): pick a game, then a CPU level (or 2 players), then heroes.
+       To add a game: a button here + an entry in MINI_GAMES (script) -->
+  <div class="overlay dim hidden" id="miniScreen">
+    <div class="panel hazard diff-panel">
+      <h2>MINI GAMES</h2>
+      <div class="menu">
+        <button class="btn diff-btn" data-act="miniGame" data-g="stakes"><b>STAKES ONLY</b><span>Throw stakes &middot; dodge traffic</span></button>
+        <button class="btn diff-btn" data-act="miniGame" data-g="wrestle"><b>BMP WRESTLE FEST</b><span>Hogan vs Brett in the ring</span></button>
+        <button class="btn diff-btn" data-act="miniGame" data-g="golf"><b>BMP OPEN</b><span>18 holes &middot; Tiger vs Happy</span></button>
+      </div>
+      <div class="cs-help"><b>A</b> SELECT &middot; <b>B</b> BACK</div>
+    </div>
+  </div>
+  <div class="overlay dim hidden" id="miniDiffScreen">
+    <div class="panel hazard diff-panel">
+      <h2 id="miniDiffHead">STAKES ONLY</h2>
+      <div class="menu">
+        <button class="btn diff-btn" data-act="miniDiff" data-d="easy"><b>EASY</b><span>1 player vs CPU</span></button>
+        <button class="btn diff-btn" data-act="miniDiff" data-d="medium"><b>MEDIUM</b><span>1 player vs CPU</span></button>
+        <button class="btn diff-btn" data-act="miniDiff" data-d="hard"><b>HARD</b><span>1 player vs CPU</span></button>
+        <button class="btn diff-btn" data-act="miniDiff" data-d="2p"><b>2 PLAYERS</b><span>Head to head</span></button>
+      </div>
+      <div class="cs-help"><b>A</b> SELECT &middot; <b>B</b> BACK</div>
+    </div>
+  </div>
+
   <!-- PLAYERS (conference mode, before character select) -->
   <div class="overlay dim hidden" id="playersScreen">
     <div class="panel hazard diff-panel">
@@ -876,7 +904,7 @@
         <div class="admin-row"><span>JUMP TO SITE</span>
           <div class="site-row" id="siteRow"></div>
         </div>
-        <div class="admin-row"><span>STAKES ONLY (2P DUEL)</span><button class="btn" data-act="stakes">PLAY</button></div>
+        <div class="admin-row"><span>MINI GAMES</span><button class="btn" data-act="minis">PLAY</button></div>
         <div class="admin-row"><span>EVENT MODE</span><button class="btn" data-act="mode" id="modeBtn"></button></div>
         <div class="admin-row"><span>CONTROLLER</span><button class="btn" data-act="padSetup" id="padBtn">SET UP A / B</button></div>
         <div class="admin-row"><span>SECRET HEROES</span><button class="btn" data-act="toggle" data-key="secretHeroes"></button></div>
@@ -1663,7 +1691,7 @@
   // BMP Wrestle Fest needs two buttons per player: arrows player . = B, / = A; WASD player Q or Z = B, Space or X = A
   const WR_KEYS={Period:['kbA','wb'],ShiftRight:['kbA','wb'],Slash:['kbA','wa'],Numpad0:['kbA','wa'],ControlRight:['kbA','wa'],
     KeyQ:['kbB','wb'],KeyZ:['kbB','wb'],ShiftLeft:['kbB','wb'],Space:['kbB','wa'],KeyX:['kbB','wa'],KeyE:['kbB','wa'],ControlLeft:['kbB','wa'],AltLeft:['kbB','wa']};
-  const kbCodes={}, srcHeld={}, padPrevAny={};
+  const kbCodes={}, srcHeld={}, padPrevAny={}, cpuHeld={};
   let lastSrc=null;
   const kbCodeLatch={};
   window.addEventListener('keydown', e=>{ if(KB_SRC[e.code]){ kbCodes[e.code]=true; if(!e.repeat){ kbCodeLatch[e.code]=true; lastSrc=KB_SRC[e.code][0]; } } }, true);
@@ -1751,6 +1779,9 @@
     for(const c in WR_KEYS) if(kbCodes[c]||kbCodeLatch[c]) srcHeld[WR_KEYS[c][0]][WR_KEYS[c][1]]=true;   // wrestling: separate A and B keys
     for(const c in kbCodeLatch) kbCodeLatch[c]=false;
     srcHeld.kb={}; for(const k of ['kbA','kbB']) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.kb[b]=true;
+    // Mini Games vs the CPU: the player uses any controller or either half of the keyboard; the CPU 'presses' cpuHeld
+    srcHeld.any={}; for(const k in srcHeld) if(k==='kb'||k.startsWith('pad')) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.any[b]=true;
+    srcHeld.cpu=cpuHeld;
     if(coop) for(const p of P){ const h=srcHeld[p.src]||{}; p.raw=h;
       p.held={up:!!h.up, down:!!h.down, left:!!h.left, right:!!h.right, action:!!(h.action||h.back)}; }   // B lays too
     // 2P: menus answer to 1P's controller only (or 2P's, on a pause menu 2P opened). Character select
@@ -1855,7 +1886,7 @@
   // =====================================================================
   //  MENUS: every overlay button is reachable by joystick/keys as well as mouse/touch
   // =====================================================================
-  const OVERLAYS=['statsScreen','editBoardScreen','duelEndScreen','playersScreen','diffScreen','ctrlScreen','endScreen','howScreen','pinScreen','titleScreen','charScreen','padScreen','briefScreen','pauseScreen','clearScreen','resultsScreen','entryScreen','boardScreen','adminScreen'];
+  const OVERLAYS=['miniScreen','miniDiffScreen','statsScreen','editBoardScreen','duelEndScreen','playersScreen','diffScreen','ctrlScreen','endScreen','howScreen','pinScreen','titleScreen','charScreen','padScreen','briefScreen','pauseScreen','clearScreen','resultsScreen','entryScreen','boardScreen','adminScreen'];
   let currentOverlay=null, menuFocus=0;
   function show(id){
     OVERLAYS.forEach(x=>$(x).classList.toggle('hidden', x!==id));
@@ -2562,17 +2593,62 @@
     else openPlayers();
   }
   const touchOnly=()=>document.body.classList.contains('touch-mode');
-  function openDuelSelect(){
-    duel=true; golf=false; gf=null; setupPlayers(2); codeUnlocked=true; startSound(); openCharSelect();
+  // ---------- MINI GAMES (operator menu) ----------
+  // heroes: who can play it (null = everyone). vs the CPU the player picks one and the CPU gets the other.
+  const MINI_GAMES={
+    stakes:{name:'STAKES ONLY', heroes:null},
+    wrestle:{name:'WRESTLE FEST', heroes:['hogan','brett']},
+    golf:{name:'BMP OPEN', heroes:['tiger','happy']},
+  };
+  const CPU_LV={easy:0, medium:1, hard:2};
+  let mini=null;   // {game, level}: level null = 2 players
+  const miniOK=c=>!mini || !MINI_GAMES[mini.game].heroes || MINI_GAMES[mini.game].heroes.includes(c.id);
+  const cpuLv=()=>CPU_LV[(mini&&mini.level)||'medium'];
+  const pTagI=i=>P[i]&&P[i].cpu?'CPU':`${i+1}P`;   // '1P' / '2P', or 'CPU' for the computer's hero
+  function openMini(){
+    duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; setupPlayers(1);
+    startSound(); Snd.play('title');
+    state='MINI'; show('miniScreen');
+    menuFocus=Math.max(0, Object.keys(MINI_GAMES).indexOf(mini&&mini.game)); refreshFocus();
   }
+  function openMiniDiff(){
+    duel=false; setupPlayers(1);
+    $('miniDiffHead').textContent=MINI_GAMES[mini.game].name;
+    state='MINIDIFF'; show('miniDiffScreen');
+    menuFocus=mini.level?CPU_LV[mini.level]:mini.level===null?3:1; refreshFocus();
+  }
+  function openMiniHeroes(){
+    duel=true; golf=false; gf=null; codeUnlocked=true; startSound();
+    setupPlayers(mini.level?1:2);
+    const ok=CREW.filter(miniOK);
+    if(!miniOK(HERO)) HERO=ok[0];
+    if(coop){ P[0].hero=ok[0]; P[1].hero=ok[1]||ok[0]; }
+    openCharSelect();
+  }
+  // solo pick made: the CPU takes the other hero (Stakes Only: anyone else, at random)
+  function startMiniCpu(){
+    const me=HERO, heroes=MINI_GAMES[mini.game].heroes;
+    let foe=heroes?crewById(heroes.find(id=>id!==me.id)):null;
+    if(!foe){ const pool=CREW.filter(c=>c!==me && !CODE_IDS.includes(c.id)); foe=pool[Math.floor(Math.random()*pool.length)]; }
+    setupPlayers(2);
+    P[0].hero=me; P[1].hero=foe; HERO=me;
+    P[0].src='any'; P[1].src='cpu'; P[1].cpu=true;
+    for(const p of P) p.nav={prev:Object.assign({}, srcHeld[p.src]||{}), t:{}};
+    startDuel();
+  }
+  function openDuelSelect(){ if(mini) openMiniHeroes(); else openMini(); }
   function duelBack(){
-    sfx.select(); duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; setupPlayers(1); hideAll(); openAdmin({state:'TITLE'});
+    sfx.select(); duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; setupPlayers(1); hideAll();
+    if(mini) openMini(); else openAdmin({state:'TITLE'});
   }
   function startDuel(){
-    $('duelEndScreen').querySelector('h2').textContent=isGolfPair()?'BMP OPEN':isWrestlePair()?'WRESTLE FEST':'STAKES ONLY';
-    if(isGolfPair()) return startGolf();
+    const g=mini?mini.game:isGolfPair()?'golf':isWrestlePair()?'wrestle':'stakes';   // (Hogan + Brett in the main game's 2P = Wrestle Fest too)
+    for(const k in cpuHeld) cpuHeld[k]=false;
+    P.forEach(p=>{ p.ai=null; });
+    $('duelEndScreen').querySelector('h2').textContent=g==='golf'?'BMP OPEN':g==='wrestle'?'WRESTLE FEST':'STAKES ONLY';
+    if(g==='golf') return startGolf();
     golf=false; gf=null;
-    if(isWrestlePair()) return startWrestle();
+    if(g==='wrestle') return startWrestle();
     wrestle=false; wr=null;
     startSound(); duel=true; coop=true;
     levelIdx=LEVELS.findIndex(l=>l.type==='road' && l.dir!=='up');   // Main Street, frozen
@@ -2588,18 +2664,18 @@
     Snd.play('road');
   }
   function openDuelEnd(){
-    $('duelEndSub').textContent=duelWin?`${duelWin.i+1}P ${duelWin.hero.name} WINS!`:'';
+    $('duelEndSub').textContent=duelWin?`${pTagI(duelWin.i)} ${duelWin.hero.name} WINS!`:'';
     state='DUELEND'; show('duelEndScreen'); menuFocus=0; refreshFocus();
   }
   function duelHit(p,msg){
     p.lives--; p.inv=DUEL_INV; lostHeartT=0.8;
     shake(3,0.3); sfx.hurt();
     burst(p.o.x+5,p.o.y,14,['#fff','#e8b923',TAG_COL[p.i]],60,0.5);
-    showBanner(`${p.i+1}P ${msg}`,'bad',1);
+    showBanner(`${pTagI(p.i)} ${msg}`,'bad',1);
     if(p.lives<=0){
       p.lives=0; const w=P[1-p.i];
       duelWin=w; duelWinT=2.6;
-      showBanner(`${w.i+1}P ${w.hero.name}\nWINS!`,'good',2.6);
+      showBanner(`${pTagI(w.i)} ${w.hero.name}\nWINS!`,'good',2.6);
       Snd.play('win');
     }
   }
@@ -2608,12 +2684,67 @@
     stakes.push({x:p.o.x+p.o.w/2+d[0]*6, y:p.o.y+p.o.h-12+d[1]*6, dx:d[0], dy:d[1], owner:p.i, car:null});
     Snd.tone(900,0.07,{slide:300,gain:0.05});
   }
+  function miniEndTitle(w){
+    $('endTitle').textContent=w&&w.cpu?'CPU WINS!':'YOU WIN!';
+    $('endSub').textContent=w?`${pTagI(w.i)} ${w.hero.name} WINS!`:'';
+  }
+  // Stakes Only CPU: line up with the other hero (same row, or same column), turn and throw; step out of the
+  // way of traffic and of stakes coming at it. Easy reacts late and throws from a bad line; hard is sharp.
+  function stakesCpu(dt){
+    const me=P.find(p=>p.cpu), foe=P[1-me.i], L=cpuLv(), o=me.o, q=foe.o;
+    const c=me.ai||(me.ai={think:0, gx:o.x, gy:o.y, fire:false, wait:[2.5,1.5,0.8][L], dodge:0});
+    for(const k in cpuHeld) cpuHeld[k]=false;
+    if(state!=='PLAYING') return;
+    c.think-=dt; c.wait-=dt; if(c.dodge>0) c.dodge-=dt;
+    const mx=o.x+o.w/2, my=o.y, fx=q.x+q.w/2, fy=q.y;
+    const yMin=ROAD_TOP+2, yMax=ROAD_BOTTOM-2-o.h;
+    // a car about to run me over: its lane band overlaps my feet and it's coming my way
+    const look=[34,55,80][L];
+    const hitsY=(car,y)=>y<car.y+car.h+2 && y+o.h>car.y+car.h*0.45-2;
+    const coming=(car,x,y)=>{ if(!hitsY(car,y)) return false; const ahead=(x-(car.dir>0?car.x+car.w:car.x))*car.dir; return ahead>-car.w-o.w && ahead<look; };
+    const danger=obstacles.find(car=>coming(car,mx,my));
+    if(danger && c.dodge<=0 && Math.random()<[0.55,0.85,1][L]){   // pick the nearest row clear of every car close by
+      let best=null;
+      for(let y=yMin; y<=yMax; y+=4){ if(obstacles.some(car=>coming(car,mx,y) || hitsY(car,y)&&Math.abs(car.x+car.w/2-mx)<car.w)) continue; if(best==null || Math.abs(y-my)<Math.abs(best-my)) best=y; }
+      if(best!=null){ c.gx=mx; c.gy=best; c.dodge=[0.9,0.6,0.4][L]; c.think=c.dodge; }
+    }
+    // a stake flying at me
+    if(c.dodge<=0 && L>0){
+      const st=stakes.find(s=>s.owner!==me.i && !s.car && (s.dx ? Math.abs(s.y-(my+o.h-12))<12 && (mx-s.x)*s.dx>0 && Math.abs(mx-s.x)<[0,70,110][L] : Math.abs(s.x-mx)<8 && (my-s.y)*s.dy>0 && Math.abs(my-s.y)<[0,60,90][L]));
+      if(st && Math.random()<[0,0.5,0.9][L]){
+        if(st.dx){ c.gy=clamp(my+(my>(yMin+yMax)/2?-22:22),yMin,yMax); c.gx=mx; } else { c.gx=clamp(mx+(mx>VIEW_W/2?-24:24),10,VIEW_W-10); c.gy=my; }
+        c.dodge=0.5; c.think=0.5;
+      }
+    }
+    // line up: same row as the other hero, a good throw away from them (or the same column when that's closer)
+    if(c.think<=0 && c.dodge<=0){
+      c.think=[0.85,0.4,0.16][L];
+      const err=[24,10,2][L]*(Math.random()*2-1);
+      const dx=fx-mx, dy=fy-my;
+      if(Math.abs(dx)<26 && Math.abs(dy)>30){ c.gx=fx+err; c.gy=clamp(my,yMin,yMax); c.col=true; }
+      else { const want=clamp(Math.abs(dx),50,110); c.gx=clamp(fx-Math.sign(dx||1)*want,12,VIEW_W-12); c.gy=clamp(fy+err,yMin,yMax); c.col=false; }
+    }
+    const gx=c.gx-mx, gy=c.gy-my;
+    if(Math.abs(gx)>2) cpuHeld[gx<0?'left':'right']=true;
+    if(Math.abs(gy)>2) cpuHeld[gy<0?'up':'down']=true;
+    // throw: facing the other hero and close enough to the line (hard: tight; easy: loose and slow)
+    const tol=[14,9,5][L], rowLine=Math.abs(fy-my)<tol, colLine=Math.abs(fx-mx)<tol*0.7;
+    if(c.fire){ c.fire=false; return; }   // let go of A between throws
+    if(me.reload<=0 && c.wait<=0 && c.dodge<=0 && (rowLine||colLine)){
+      const dir=rowLine?(fx<mx?'left':'right'):(fy<my?'up':'down');
+      for(const k of ['up','down','left','right']) cpuHeld[k]=false;
+      cpuHeld[dir]=true;   // turn that way this frame, throw on the same frame
+      if(Math.random()<[0.3,0.55,0.9][L]){ cpuHeld.action=true; c.fire=true; c.wait=[2,0.9,0.15][L]; }
+      else c.wait=[0.4,0.25,0.1][L];
+    }
+  }
   function updateDuel(dt){
     if(duelWin){
       duelWinT-=dt;
-      if(duelWinT<=0){ HERO=duelWin.hero; showEnding(); $('endSub').textContent=`${duelWin.i+1}P ${duelWin.hero.name} WINS!`; }
+      if(duelWinT<=0){ HERO=duelWin.hero; showEnding(); miniEndTitle(duelWin); }
       return;
     }
+    if(P.some(p=>p.cpu)) stakesCpu(dt);
     // heroes: walk anywhere on the road, face the way they move, A throws a stake that way
     eachP(()=>{
       const v=inputVec();
@@ -2714,10 +2845,10 @@
     ctx.fillStyle='#3a2f22'; ctx.fillRect(0,HUD_H-1,SCREEN_W,1);
     P.forEach((p,k)=>{
       const x0=k?SCREEN_W-4-DUEL_LIVES*10:26;
-      text(`${k+1}P`, k?x0-20:4, 4, {outline:false, color:TAG_COL[k]});
+      text(pTagI(k), k?x0-(p.cpu?28:20):4, 4, {outline:false, color:TAG_COL[k]});
       for(let i=0;i<DUEL_LIVES;i++) drawPixelSprite(HEART, i<p.lives?HEART_PAL:HEART_EMPTY_PAL, x0+i*10, 5, 1);
     });
-    text('STAKES ONLY', SCREEN_W/2, 4, {align:'center', outline:false, color:'#e8b923'});
+    text('STAKES ONLY', SCREEN_W/2-(P.some(p=>p.cpu)?8:0), 4, {align:'center', outline:false, color:'#e8b923'});
   }
   function openPlayers(){
     startSound(); Snd.play('title');
@@ -2847,7 +2978,7 @@
     menuFocus=['easy','medium','hard'].indexOf(runDiff); refreshFocus();
   }
   function goTitle(){
-    duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[];
+    duel=false; wrestle=false; wr=null; golf=false; gf=null; stakes=[]; mini=null;
     state='TITLE'; titleSel='play'; renderTitleSel(); codeUnlocked=false; cheatPos=0; csTier=0;
     if(CODE_IDS.includes(HERO.id)) HERO=CREW[0];
     hideAll(); show('titleScreen');
@@ -2888,7 +3019,7 @@
     csEntries=csBuildEntries();
     const cell=(e,i)=>{
       const at=`style="grid-row:${e.r+1};grid-column:${e.col+1} / span ${e.span}"`;
-      if(e.kind==='hero') return `<button class="cs-cell" data-i="${i}" ${at}><img src="${e.c.face}" alt="${e.c.name}"></button>`;
+      if(e.kind==='hero') return `<button class="cs-cell${miniOK(e.c)?'':' off'}" data-i="${i}" ${at}><img src="${e.c.face}" alt="${e.c.name}"></button>`;
       if(e.kind==='unlock2') return `<button class="cs-wide" data-i="${i}" ${at}>${KEY_SVG}<span>UNLOCK SUPER DUPER<br>SECRET HEROES</span></button>`;
       return csOpen()
         ? `<button class="cs-wide" data-i="${i}" ${at}><span>UNLOCK SECRET HEROES</span></button>`
@@ -2896,7 +3027,7 @@
     };
     $('csGrid').innerHTML=csEntries.map(cell).join('');
     $('charScreen').classList.remove('t0','t1','t2'); $('charScreen').classList.add('t'+csTier);
-    $('csHead').textContent=duel?'STAKES ONLY':coop?'PICK YOUR HEROES':'CHOOSE YOUR HERO';
+    $('csHead').textContent=duel&&mini?MINI_GAMES[mini.game].name:duel?'STAKES ONLY':coop?'PICK YOUR HEROES':'CHOOSE YOUR HERO';
     $('charScreen').classList.remove('secret');   // one screen, always blue: the unlock buttons only grow the grid
     $('charScreen').classList.remove('p2');
     $('csHelp').innerHTML=coop ? '<b>A</b> READY &middot; <b>B</b> UNDO' : '<b>A</b> SELECT &middot; <b>B</b> BACK';
@@ -2933,7 +3064,7 @@
     const e=csEntries[csIdx];
     if(e.kind==='hero'){
       $('csPortrait').innerHTML=`<img src="${e.c.portrait}" alt="${e.c.name}">`;
-      $('csName').textContent=e.c.name; $('csLine').textContent=e.c.line;
+      $('csName').textContent=e.c.name; $('csLine').textContent=miniOK(e.c)?e.c.line:`Not in ${MINI_GAMES[mini.game].name}. Pick ${MINI_GAMES[mini.game].heroes.map(id=>crewById(id).name).join(' or ')}.`;
     } else {
       const m=csMystery(e);
       $('csPortrait').innerHTML=`<div class="cs-mystery">${m.ico}</div>`;
@@ -2975,9 +3106,11 @@
     }
     csGrow();
   }
+  function csNope(i){ sfx.warn(); const el=$('csGrid').querySelector(`[data-i="${i}"]`); if(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
   function pickChar(){
     if(csPicked) return;
     const c=csEntries[csIdx].c;
+    if(!miniOK(c)) return csNope(csIdx);
     if(coop && csPhase===2 && c===P[0].hero){   // heroes must be different
       sfx.warn(); const el=$('csGrid').querySelector(`[data-i="${csIdx}"]`); if(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } return;
     }
@@ -3039,6 +3172,7 @@
   function coopActivate(p){
     const e=csEntries[p.cs.idx], other=P[1-p.i];
     if(e.kind==='hero'){
+      if(!miniOK(e.c)) return csNope(p.cs.idx);
       if(other.cs.ready && other.hero===e.c){   // heroes must be different
         sfx.warn(); const el=$('csGrid').querySelector(`[data-i="${p.cs.idx}"]`); if(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } return;
       }
@@ -3066,7 +3200,7 @@
         if(j!==p.cs.idx){ p.cs.idx=j; sfx.move(); changed=true; }
         if(m.action||m.start){ coopActivate(p); changed=true; if(state!=='CHARSEL') return; }
         else if(m.back){
-          if(P.every(q=>!q.cs.ready)){ sfx.select(); if(duel) duelBack(); else goTitle(); return; }   // nobody picked: B = main menu
+          if(P.every(q=>!q.cs.ready)){ sfx.select(); if(duel&&mini) openMiniDiff(); else if(duel) duelBack(); else goTitle(); return; }   // nobody picked: B = main menu
         }
       } else if(m.back){ p.cs.ready=false; if(p.cs.idx<0) p.cs.idx=csNav()[0]; sfx.select(); changed=true; }   // B changes your mind
     }
@@ -3079,6 +3213,7 @@
     if(csPicked){ csPicked-=dt; if(csPicked<=0){ csPicked=0;
       if(coop && csPhase===1){ csPhase=2; openCharSelect(); return; }
       if(coop){ HERO=P[0].hero; resolveSources(); }
+      if(duel && mini && mini.level){ startMiniCpu(); return; }
       if(duel || isWrestlePair() || isGolfPair()){ startDuel(); return; }
       openControls(); } return; }
     // move by grid position (columns in half-cells), rows wrap; empty slots are skipped
@@ -3098,6 +3233,7 @@
     if(pressed.action||pressed.start) csActivate();
     else if(pressed.back){
       if(coop && csPhase===2){ sfx.select(); csPhase=1; HERO=P[0].hero; openCharSelect(); }
+      else if(duel&&mini){ sfx.select(); openMiniDiff(); }
       else if(duel){ duelBack(); }
       else { sfx.select(); goTitle(); } }   // B: back out to the main menu
   }
@@ -3509,7 +3645,9 @@
       case 'resume': resumeGame(); break;
       case 'statsNext': statsDone(); break;
       case 'restart': if(duel) startDuel(); else startGame(0); break;
-      case 'stakes': openDuelSelect(); break;
+      case 'minis': mini=null; openMini(); break;
+      case 'miniGame': mini={game:el.dataset.g, level:'medium'}; openMiniDiff(); break;
+      case 'miniDiff': mini.level=el.dataset.d==='2p'?null:el.dataset.d; openMiniHeroes(); break;
       case 'editBoard': openEditBoard(); break;
       case 'ebDel': ebDelete(+el.dataset.k); break;
       case 'ebSignIn': ebSignIn(); break;
@@ -4128,6 +4266,10 @@
         break;
       case 'DUELEND':
         menuNav(); if(pressed.back) duelBack(); break;
+      case 'MINI':
+        menuNav(); if(pressed.back){ sfx.select(); mini=null; hideAll(); openAdmin({state:'TITLE'}); } break;
+      case 'MINIDIFF':
+        menuNav(); if(pressed.back){ sfx.select(); openMini(); } break;
       case 'ADMIN':
         menuNav(); if(pressed.back){ sfx.select(); closeAdmin(); } break;
       case 'EDITBOARD':
@@ -5864,7 +6006,7 @@
     get tiles(){ return erosionTiles.map(t=>({col:t.col,row:t.row,w:t.w,h:t.h,state:t.state})); },
     coverAllBut(n){ erosionTiles.slice(n).forEach(t=>t.state='covered'); },
     get crew(){ return HERO.id; }, get coop(){ return coop?P.map(p=>({hero:p.hero.id, src:p.src, x:p.o.x, y:p.o.y, inv:p.inv})):null; }, get csPhase(){ return csPhase; }, get audioRunning(){ return Snd.running; }, get layout(){ return yardLayout; }, get insp(){ return {x:inspector.x,y:inspector.y,path:inspector.path.map(p=>[Math.round((p.x-8)/16),Math.round((p.y-8)/16)])}; }, get insps(){ return inspectors.map(i=>({x:i.x,y:i.y})); }, tileUnder(x,y){ return tileAt(Math.floor(x/TILE),Math.floor(y/TILE)); }, get duel(){ return duel?{lives:P.map(p=>p.lives), stakes:stakes.length, stuck:stakes.filter(s=>s.car).length, cars:obstacles.length, win:duelWin&&duelWin.i, pos:P.map(p=>[Math.round(p.o.x),Math.round(p.o.y),p.o.facing])}:null; },
-    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaSave(){ startSaveFlow(); }, qaSay(t){ const o=heroObjs()[0]; heroSay(o,[t]); o.sayT=60; }, get te(){ return textEntry && {label:textEntry.label, who:textEntry.who, chars:textEntry.chars.join(','), cursor:textEntry.cursor}; }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaGolf(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='tiger'); P[1].hero=CREW.find(c=>c.id==='happy'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get gf(){ return gf && {phase:gf.phase, page:gf.page, hole:gf.hole, turn:gf.turn, card:gf.card, aim:gf.aim, wind:gf.wind, msg:gf.msg&&gf.msg.text, close:!!gf.close, pl:gf.pl.map(q=>({x:Math.round(q.x*10)/10, y:Math.round(q.y*10)/10, lie:q.lie, club:q.club, strokes:q.strokes, done:q.done, scores:q.scores.slice(), dist:gf.H?Math.round(gfPinDist(q)*10)/10:null})), shot:gf.shot&&{carry:gf.shot.carry, x:gf.shot.x, y:gf.shot.y, z:gf.shot.z}}; }, gfHole(i){ gfStartHole(i); }, get gfHoles(){ return GF_HOLES; }, get gfPin(){ return gf&&gf.H&&gf.H.pin; }, gfSet(i,o){ Object.assign(gf.pl[i],o); }, gfState(o){ Object.assign(gf,o); }, gfShoot(power,err){ gfHit(power,err); gf.phase='swing'; gf.t=0; gf.swingT=0; }, gfPuttNow(power){ gfPutt(power); }, gfNext(){ gfNextTurn(); }, gfEnd(){ gfHoleEnd(); }, gfFinal(){ gfFinal(); }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
+    duelPlace(i,x,y,f){ Object.assign(P[i].o,{x,y,facing:f}); }, get audio(){ return {gains:Snd.gains, song:Snd.current}; }, qaCoop(n){ setupPlayers(n); if(coop){ P[0].src='pad0'; P[1].src='pad1'; P[1].hero=CREW[1]; } }, qaSrc(a,b){ P[0].src=a; P[1].src=b; }, qaDuel(){ startDuel(); }, qaMainPick(a,b){ setupPlayers(2); duel=false; startSound(); openCharSelect(); P[0].hero=CREW.find(c=>c.id===a); P[1].hero=CREW.find(c=>c.id===b); csPicked=0.05; }, qaControls(){ openControls(); }, qaSave(){ startSaveFlow(); }, qaSay(t){ const o=heroObjs()[0]; heroSay(o,[t]); o.sayT=60; }, get te(){ return textEntry && {label:textEntry.label, who:textEntry.who, chars:textEntry.chars.join(','), cursor:textEntry.cursor}; }, qaRolls(){ const cv=document.createElement('canvas'), S=4, cw=26, ch=22; cv.width=cw*6*S; cv.height=ch*CREW.length*S; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.imageSmoothingEnabled=false; c.fillStyle='#3c6e32'; c.fillRect(0,0,cw*6,ch*CREW.length); CREW.forEach((h,j)=>{ [['right',0],['right',0.5],['right',1],['left',0],['left',0.5],['left',1]].forEach(([k,p],i)=>{ const d=h.lay[k]; drawLayPose(c,h,k,i*cw+2,j*ch+ch-1-d.h,p,32*p); }); }); return cv.toDataURL(); }, qaGolf(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='tiger'); P[1].hero=CREW.find(c=>c.id==='happy'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get gf(){ return gf && {phase:gf.phase, page:gf.page, hole:gf.hole, turn:gf.turn, card:gf.card, aim:gf.aim, wind:gf.wind, msg:gf.msg&&gf.msg.text, close:!!gf.close, pl:gf.pl.map(q=>({x:Math.round(q.x*10)/10, y:Math.round(q.y*10)/10, lie:q.lie, club:q.club, strokes:q.strokes, done:q.done, scores:q.scores.slice(), dist:gf.H?Math.round(gfPinDist(q)*10)/10:null})), shot:gf.shot&&{carry:gf.shot.carry, x:gf.shot.x, y:gf.shot.y, z:gf.shot.z}}; }, gfHole(i){ gfStartHole(i); }, get gfHoles(){ return GF_HOLES; }, get gfPin(){ return gf&&gf.H&&gf.H.pin; }, gfSet(i,o){ Object.assign(gf.pl[i],o); }, gfState(o){ Object.assign(gf,o); }, gfShoot(power,err){ gfHit(power,err); gf.phase='swing'; gf.t=0; gf.swingT=0; }, gfPuttNow(power){ gfPutt(power); }, gfNext(){ gfNextTurn(); }, gfEnd(){ gfHoleEnd(); }, gfFinal(){ gfFinal(); }, qaAdmin(){ openAdmin({state:'TITLE'}); }, get mini(){ return mini && {...mini, cpu:P.map(p=>!!p.cpu), heroes:P.map(p=>p.hero.id), lives:P.map(p=>p.lives)}; }, qaWrestle(){ setupPlayers(2); P[0].hero=CREW.find(c=>c.id==='hogan'); P[1].hero=CREW.find(c=>c.id==='brett'); P[0].src='kbA'; P[1].src='kbB'; startDuel(); }, get wr(){ return wr && {phase:wr.phase, pin:wr.pin&&wr.pin.n, move:wr.move&&wr.move.kind, lock:!!wr.lock, outT:wr.outT, ref:{x:Math.round(wr.ref.x),z:Math.round(wr.ref.z),fr:wr.ref.fr,face:wr.ref.face}, w:wr.w.map(o=>({st:o.st,x:Math.round(o.x),z:Math.round(o.z),y:Math.round(o.y),hp:o.hp,out:o.out}))}; }, wrSet(i,o){ Object.assign(wr.w[i],o); }, wrState(o){ Object.assign(wr,o); }, wrMove(k,i){ wrStartMove(k, wr.w[i], wr.w[1-i]); }, get bikes(){ return obstacles.filter(o=>o.kind==="bike").map(o=>Math.round(o.x)); }, get mode(){ return settings.mode; },
     isBadName(n){ return isBadName(n); },
     get banner(){ return banner&&banner.text; }, get cars(){ return obstacles.map(o=>({x:o.x,y:o.y,w:o.w,h:o.h,dir:o.dir})); }, get basins(){ return basins.map(b=>({x:b.x,y:b.y,side:b.side,state:b.state,fill:b.fill})); }, get hero(){ return {x:player.x, y:player.y, laying:player.laying, dir:player.layDir}; }
   };

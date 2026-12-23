@@ -432,7 +432,7 @@
     const pl=gf.pl[gf.turn], par=gf.H.def.par;
     pl.x=gf.H.pin.x; pl.y=gf.H.pin.y; pl.done=true;
     const name=gfScoreName(pl.strokes, par), d=pl.strokes-par;
-    gfSay(fromShot&&pl.strokes>1&&d<=0?'CHIP IN! '+name:name, d<0?'#ffd23a':d===0?'#7dff7a':'#fff3c4', 2.4, `${pl.i+1}P ${pl.hero.name}  ${pl.strokes} STROKES`);
+    gfSay(fromShot&&pl.strokes>1&&d<=0?'CHIP IN! '+name:name, d<0?'#ffd23a':d===0?'#7dff7a':'#fff3c4', 2.4, `${pTagI(pl.i)} ${pl.hero.name}  ${pl.strokes} STROKES`);
     gfSnd.cup(); setTimeout(()=>gfSnd.cheer(d<0||fromShot), 250);
     gf.react={who:pl, kind:d<=0?'yay':'sad', t:0};
     gf.phase='holed'; gf.t=0;
@@ -512,6 +512,83 @@
     }
   }
 
+  // ---------- CPU golfer (Mini Games): presses A through the same aim, setup, sweep and meter as a player ----------
+  // easy: rough aim, loose power and accuracy; hard: allows for the wind, stops the sweep near centre, tight meter
+  // where the CPU wants to put it: a fan of aims and carries, each scored by how close it ends up, the ground it
+  // lands on, and trees in the low part of the flight (so it chips out sideways instead of hitting the same tree)
+  function gfCpuPlan(pl){
+    const H=gf.H, cl=GF_CLUBS[pl.club], max=gfEffCarry(pl.club,pl.lie)*GF_SPEED[pl.set.speed].d, pin=H.pin;
+    const base=gfAng(pin.x-pl.x, pin.y-pl.y), LIEC={0:300,7:300,5:30,4:12,6:22,9:14,3:2,1:0,2:0,8:-6};
+    const bad=(x,y)=>{ const t=gfTerrain(H,x,y); return t===0||t===7; };
+    let best=null;
+    for(let da=-75; da<=75; da+=5) for(const f of [1,0.92,0.84,0.76,0.68,0.6,0.5,0.4,0.3,0.22]){
+      const carry=max*f, a=base+gfRad(da), fx=Math.sin(a), fy=-Math.cos(a), rx=Math.cos(a), ry=Math.sin(a);
+      const apex=carry*cl.apex, m=gfRad((GF_LIE[pl.lie]||GF_LIE[2]).ar+2); let tree=0;
+      for(const [da2,wt] of [[0,1],[-m,0.6],[m,0.6]]){   // the line, and a shot's worth of spray either side of it
+        const gx=Math.sin(a+da2), gy=-Math.cos(a+da2);
+        for(let u=8; u<carry; u+=2){ const q=u/carry; if(4*apex*q*(1-q)<9.5 && gfChar(H,pl.x+gx*u,pl.y+gy*u)==='t'){ tree+=wt; } }
+      }
+      const lx=pl.x+fx*carry, ly=pl.y+fy*carry, roll=carry*0.07, ex=lx+fx*roll, ey=ly+fy*roll;
+      const t=gfTerrain(H,ex,ey);
+      let cost=Math.hypot(pin.x-ex,pin.y-ey)+(LIEC[t]??10)+tree*70+Math.abs(da)*0.04;
+      if(bad(lx,ly)) cost+=300;
+      for(const m of [-7,7]) if(bad(ex+rx*m,ey+ry*m)) cost+=40;   // stay a few yards off water and OB
+      if(!best || cost<best.cost) best={cost, a, pow:f};
+    }
+    return best;
+  }
+  function gfCpu(dt, pl){
+    const L=cpuLv(), key=gf.turn+':'+pl.strokes+':'+gf.phase+':'+gf.hole;
+    for(const k in cpuHeld) cpuHeld[k]=false;
+    let c=gf.cpu; if(!c || c.key!==key) c=gf.cpu={key, t:0};
+    c.t+=dt;
+    const N=()=>Math.random()*2-1;
+    const press=()=>{ if(gf.cpuLast){ gf.cpuLast=false; return; } cpuHeld.action=true; gf.cpuLast=true; };
+    if(gf.cpuLast && !['meter'].includes(gf.phase)) gf.cpuLast=false;
+    switch(gf.phase){
+      case 'aim': {
+        if(c.t>0.7 && !c.aimed){
+          c.aimed=true;
+          const plan=gfCpuPlan(pl); gf.cpuPow=plan.pow; gf.aim=plan.a;
+          if(L===2){   // play the crosswind: aim off by however far it would blow the ball
+            const cl=GF_CLUBS[pl.club], A0=gf.aim, rx=Math.cos(A0), ry=Math.sin(A0), wa=gfRad(gf.wind.dir*45);
+            const cross=Math.sin(wa)*gf.wind.mph*rx-Math.cos(wa)*gf.wind.mph*ry, carry=Math.min(gfPinDist(pl), gfEffCarry(pl.club,pl.lie));
+            gf.aim-=Math.atan2(cross*0.5*(cl.apex/0.15)*(carry/200)*0.8, carry);
+          }
+          gf.aim+=gfRad(N()*[8,3.5,0.8][L]); gfPlaceCam(pl);
+        }
+        if(c.t>1.2) press();
+        break;
+      }
+      case 'setup': if(c.t>0.45) press(); break;
+      case 'sweep': {
+        const Lie=GF_LIE[pl.lie]||GF_LIE[2], amp=gfRad(2+Lie.ar);
+        if(c.t>0.5 && (Math.abs(gf.off)<=amp*[0.8,0.4,0.12][L] || c.t>4)) press();
+        break;
+      }
+      case 'meter': {
+        const M=gf.meter;
+        if(c.pow==null){
+          let want=gf.cpuPow??1;
+          if(L===2){ const A0=gf.aim, wa=gfRad(gf.wind.dir*45), tail=Math.sin(wa)*gf.wind.mph*Math.sin(A0)+(-Math.cos(wa))*gf.wind.mph*(-Math.cos(A0)); want/=1+0.006*tail*(GF_CLUBS[pl.club].apex/0.15)*0.8; }
+          c.pow=want*(1+N()*[0.18,0.09,0.025][L]); c.acc=N()*[0.05,0.025,0.006][L];
+        }
+        if(M.st===1){ if(M.u>=Math.min(0.995,c.pow)) press(); else gf.cpuLast=false; }
+        else if(M.st===2){ if(M.u<=c.acc) press(); else gf.cpuLast=false; }
+        break;
+      }
+      case 'putt': {
+        if(c.t>0.8 && !c.aimed){ c.aimed=true; const H=gf.H; gf.aim=gfAng(H.pin.x-pl.x, H.pin.y-pl.y)+gfRad(N()*[5,2.5,0.6][L]); }
+        if(c.t>1.3 && gf.t>0.3) press();
+        break;
+      }
+      case 'pmeter': {
+        if(c.pow==null){ const d=gfPinDist(pl); c.pow=(d+0.35)/GF_PUTT[pl.putt].d*(1+N()*[0.32,0.16,0.045][L]); }
+        if(gf.meter.u>=Math.min(1,c.pow)) press();
+        break;
+      }
+    }
+  }
   // ---------- update ----------
   function gfToggleCard(){ if(!gf || ['intro','final','board','over'].includes(gf.phase)) return; gf.card=!gf.card; gfSnd.select(); }
   function updateGolf(dt){
@@ -522,6 +599,7 @@
     if(gf.splash){ gf.splash.t+=dt; if(gf.splash.t>1) gf.splash=null; }
     if(gf.card){ for(const i of [0,1]){ const {e}=gfIn(i); if(e.b||e.a) gf.card=false; } return; }
     const pl=gf.pl[gf.turn];
+    if(P[gf.turn] && P[gf.turn].cpu) gfCpu(dt, pl); else if(P.some(p=>p.cpu)) for(const k in cpuHeld) cpuHeld[k]=false;
     switch(gf.phase){
       case 'intro': {
         const ins=[gfIn(0).e, gfIn(1).e];
@@ -633,6 +711,16 @@
   }
   // after 18: each player types a name, both rounds are saved to this computer's BMP Open board
   function gfSaveNames(){
+    if(P[1].cpu){   // vs the CPU: only the player's round goes on the board
+      openTextEntry('ENTER YOUR NAME','BMP OPEN',10,n1=>{
+        const now=new Date().toISOString(), pl=gf.pl[0];
+        const rows=[{name:(n1||'').trim()||'ANONYMOUS', hero:pl.hero.id, total:gfTotal(pl), date:now}];
+        gfBoardAdd(rows); gf.saved=rows;
+        hideAll(); state='PLAYING'; gf.phase='board'; gf.t=0;
+        gf.prev=[{a:true,b:true},{a:true,b:true}];
+      });
+      return;
+    }
     openTextEntry('1P: ENTER NAME','BMP OPEN  1 OF 2',10,n1=>
       openTextEntry('2P: ENTER NAME','BMP OPEN  2 OF 2',10,n2=>{
         const now=new Date().toISOString();
@@ -655,8 +743,8 @@
     HERO=(w||gf.pl[0]).hero;
     duelWin=w?{i:w.i, hero:w.hero}:null;
     showEnding();
-    $('endTitle').textContent=w?'YOU WIN!':'ALL SQUARE!';
-    $('endSub').textContent=w?`${w.i+1}P ${w.hero.name}  ${gfTotal(w)} (${gfToPar(gfTotal(w)-72)})`:'';
+    $('endTitle').textContent=!w?'ALL SQUARE!':P[w.i].cpu?'CPU WINS!':'YOU WIN!';
+    $('endSub').textContent=w?`${pTagI(w.i)} ${w.hero.name}  ${gfTotal(w)} (${gfToPar(gfTotal(w)-72)})`:'';
   }
 
   // ---------- drawing ----------
@@ -777,7 +865,7 @@
     gfBox(150,2,104,28);
     const face=pl.hero._wrFace||(pl.hero._wrFace=mkImg(pl.hero.face));
     ctx.fillStyle=TAG_COL[pl.i]; ctx.fillRect(152,4,24,24); if(imgReady(face)) ctx.drawImage(face,153,5,22,22);
-    text(`${pl.i+1}P ${pl.hero.name}`, 180, 5, {color:TAG_COL[pl.i]});
+    text(`${pTagI(pl.i)} ${pl.hero.name}`, P[pl.i].cpu?174:180, 5, {color:TAG_COL[pl.i]});
     const tp=gfTotal(pl)-gfParThru(pl);
     text(`SHOT ${pl.strokes+(['aim','setup','sweep','meter','putt','pmeter'].includes(gf.phase)?1:0)}`, 180, 18, {color:'#fff3c4'}); text(gfToPar(tp), 251, 18, {align:'right', color:tp<0?'#ff6b5a':'#fff'});
     // wind
@@ -933,7 +1021,7 @@
     const col=(n)=>38+n*19, ink='#1d2a18', half=(h0,y)=>{
       text('NO.', 10, y, {color:'#2c6a2c', outline:false});
       text('PAR', 10, y+12, {color:ink, outline:false});
-      gf.pl.forEach((pl,k)=>text(`${k+1}P`, 10, y+24+k*12, {color:TAG_COL[k], outline:'#1d2a18'}));
+      gf.pl.forEach((pl,k)=>text(pTagI(k), 10, y+24+k*12, {color:TAG_COL[k], outline:'#1d2a18'}));
       let pars=0; const tot=[0,0];
       for(let n=0;n<9;n++){
         const i=h0+n, x=col(n)+8, def=GF_HOLES[i]; pars+=def.par;
@@ -950,7 +1038,7 @@
     half(0, 40); half(9, 96);
     ctx.fillStyle='#2c6a2c'; ctx.fillRect(10,150,236,1);
     gf.pl.forEach((pl,k)=>{ const t=gfTotal(pl), tp=t-gfParThru(pl);
-      text(`${k+1}P ${pl.hero.name}`, 12, 156+k*13, {color:TAG_COL[k], outline:'#1d2a18'});
+      text(`${pTagI(k)} ${pl.hero.name}`, 12, 156+k*13, {color:TAG_COL[k], outline:'#1d2a18'});
       text(`${t}  (${gfToPar(tp)})`, 244, 156+k*13, {align:'right', color:ink, outline:false}); });
     if(!final) text('A OR B TO CLOSE', 128, 212, {align:'center', color:'#2c6a2c', outline:false});
   }
@@ -1006,8 +1094,8 @@
       text(`${def.yards} YARDS`, 10, 70, {color:'#fff'});
       def.name.split(' ').forEach((w,k)=>text(w, 10, 90+k*12, {color:'#8fd0ff'}));
       text(`WIND ${gf.wind.mph} MPH`, 10, 140, {color:'#fff3c4'});
-      const first=gfOrder(); if(first) text(`${first.i+1}P ${first.hero.name}`, 10, 164, {color:TAG_COL[first.i]}), text('ON THE TEE', 10, 176, {color:'#fff3c4'});
-      gf.pl.forEach((q,k)=>{ const tp=gfTotal(q)-gfParThru(q); text(`${k+1}P ${gfToPar(tp)}`, 10, 200+k*12, {color:TAG_COL[k]}); });
+      const first=gfOrder(); if(first) text(`${pTagI(first.i)} ${first.hero.name}`, 10, 164, {color:TAG_COL[first.i]}), text('ON THE TEE', 10, 176, {color:'#fff3c4'});
+      gf.pl.forEach((q,k)=>{ const tp=gfTotal(q)-gfParThru(q); text(`${pTagI(k)} ${gfToPar(tp)}`, 10, 200+k*12, {color:TAG_COL[k]}); });
       return;
     }
     if(ph==='holeend'||ph==='final'){
@@ -1015,12 +1103,12 @@
       if(ph==='final'){
         const w=gf.winner;
         gfBox(20,188,216,38,'rgba(10,9,7,.92)','#ffd23a');
-        text(w?`${w.i+1}P ${w.hero.name} WINS!`:'ALL SQUARE!', 128, 194, {align:'center', color:w?TAG_COL[w.i]:'#fff'});
+        text(w?`${pTagI(w.i)} ${w.hero.name} WINS!`:'ALL SQUARE!', 128, 194, {align:'center', color:w?TAG_COL[w.i]:'#fff'});
         if(gf.t>1.2 && blink) text('PRESS A TO SAVE SCORES', 128, 210, {align:'center', color:'#fff3c4'});
       } else {
         const def=gf.H.def;
         gfBox(20,186,216,40,'rgba(10,9,7,.92)','#ffd23a');
-        gf.pl.forEach((q,k)=>text(`${k+1}P ${q.pickedUp?'PICKED UP 10':gfScoreName(q.scores[gf.hole],def.par)}`, 128, 192+k*12, {align:'center', color:TAG_COL[k]}));
+        gf.pl.forEach((q,k)=>text(`${pTagI(k)} ${q.pickedUp?'PICKED UP 10':gfScoreName(q.scores[gf.hole],def.par)}`, 128, 192+k*12, {align:'center', color:TAG_COL[k]}));
         if(gf.t>1 && blink) text(gf.hole<17?'A: NEXT HOLE':'A: FINAL SCORES', 128, 216, {align:'center', color:'#fff3c4'});
       }
       return;

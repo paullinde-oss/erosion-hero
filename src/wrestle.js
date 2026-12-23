@@ -100,8 +100,80 @@
     else { wrSetSt(o,'hit'); o.face=-att.face; }
     return true;
   }
+  // CPU wrestler (Mini Games): presses buttons like a player would, through cpuHeld. Easy is slow to react,
+  // mashes slowly and goes for early pins; hard walks you down, mixes punches, kicks and grapples, goes for the
+  // signature move once you're hurt, and mashes fast.
+  function wrCpu(dt){
+    const o=wr.w.find(w=>w.p.cpu); if(!o) return;
+    const opp=wr.w.find(w=>w!==o), L=cpuLv(), c=o.ai||(o.ai={think:1, mash:0, plan:null, tx:null, tz:null, hold:0});
+    for(const k in cpuHeld) cpuHeld[k]=false;
+    if(wr.phase==='intro'){ if((wr.page||0)>=3 && wr.ready && !wr.ready[o.p.i] && wr.t>0.5){ wr.ready[o.p.i]=true; Snd.tone(880,0.1,{type:'square',slide:1200,gain:0.06}); } return; }
+    if(wr.phase!=='fight') return;
+    c.think-=dt;
+    const mash=(rate)=>{ c.mash+=dt*rate*2; const k=Math.floor(c.mash); if(k%2===0) cpuHeld[(k>>1)%2?'wa':'wb']=true; };
+    const go=(tx,tz,stop=2)=>{ const dx=tx-o.x, dz=tz-o.z; if(Math.abs(dx)>stop) cpuHeld[dx<0?'left':'right']=true; if(Math.abs(dz)>1.2) cpuHeld[dz<0?'up':'down']=true; };
+    const tap=(b)=>{ if(c.tapped){ c.tapped=false; return false; } cpuHeld[b]=true; c.tapped=true; return true; };
+    switch(o.st){
+      case 'lockup': {
+        const L2=wr.lock; if(!L2) return;
+        if(L2.by===o){
+          if(!c.plan){ const r=Math.random(); c.plan=(opp.hp<=35 && L>0) || (L===2 && r<0.3) ? 'sig' : (r<[0.15,0.35,0.45][L] ? 'toward' : 'slam'); }
+          if(c.plan==='sig') cpuHeld.up=true; else if(c.plan==='toward') cpuHeld[o.face>0?'right':'left']=true;
+        } else c.plan=null;
+        mash([4,7,10][L]); return;
+      }
+      case 'move': if(wr.move && wr.move.on===o) mash([4,7,10][L]); return;
+      case 'pinned': mash([4.5,7,9.5][L]); return;
+      case 'down': if(Math.random()<[0.15,0.4,0.7][L]) mash(8); return;
+      case 'perch': if(o.t>[0.9,0.5,0.25][L]) tap('wa'); return;
+      case 'idle': case 'walk': case 'run': break;
+      default: c.plan=null; return;
+    }
+    c.plan=null;
+    if(o.st==='run'){ if(c.runHit && Math.abs(opp.x-o.x)<30 && Math.abs(opp.z-o.z)<WR_DZ){ tap(c.runHit); c.runHit=null; } return; }
+    // on different sides of the ropes: an outside CPU heads for the front apron and rolls back in; an inside one
+    // waits for the count-out (easy goes out after you)
+    if(o.out!==opp.out){
+      if(o.out){
+        const z=WR_SK+3.5, x=clamp(opp.out?128:opp.x,100,156);
+        if(Math.abs(o.z-z)>2 || Math.abs(o.x-x)>6) go(x,z,4); else cpuHeld.up=true;
+      } else if(L===0 && wr.outT>3){ if(o.z<WR_Z1-0.5) go(o.x,WR_Z1+2,99); else cpuHeld.down=true; }
+      else go(128,165,6);
+      return;
+    }
+    const dist=Math.abs(opp.x-o.x), dzz=Math.abs(opp.z-o.z), side=o.x<opp.x?-1:1;
+    // a downed opponent: pin him (easy pins right away; hard waits until he's worn down, else stomps... with a kick)
+    if(opp.st==='down' || opp.st==='getup'){
+      if(o.out){ go(opp.x+side*14, opp.z); return; }
+      go(opp.x+side*10, opp.z, 3);
+      if(opp.st==='down' && dist<18 && dzz<7 && c.think<=0){
+        c.think=[0.8,0.5,0.3][L];
+        if(opp.hp<[100,60,45][L] || Math.random()<[0.6,0.3,0.15][L]) tap('wa');
+      }
+      return;
+    }
+    if(!wrStanding(opp) && opp.st!=='jump'){ go(opp.x+side*24, opp.z, 4); return; }   // let him land / get up
+    // walk him down: line up on his row, stop just short of him
+    const want=c.want ?? (c.want=14);
+    go(opp.x+side*want, opp.z, 3);
+    if(c.think>0) return;
+    if(dzz<WR_DZ-1){
+      if(dist<17){
+        const r=Math.random();
+        c.think=[0.75,0.45,0.25][L]+Math.random()*[0.5,0.3,0.15][L];
+        if(r<[0.3,0.35,0.4][L]) tap('wa');          // grapple
+        else if(r<0.85) tap('wb');                    // punch
+        else { c.want=21; }                           // back off for a kick
+      } else if(dist<23 && c.want>18){ tap('wa'); c.want=14; c.think=[0.7,0.4,0.25][L]; }   // kick from range
+      else if(dist>60 && L>0 && Math.random()<[0,0.25,0.45][L]){   // run at him: double tap, then clothesline or dropkick
+        const d=opp.x>o.x?'right':'left'; c.runHit=Math.random()<0.5?'wb':'wa';
+        o.tap[d]=gameTime; cpuHeld[d]=true; o.prev[d]=false; c.think=1;
+      } else c.think=0.15;
+    } else c.think=0.1;
+  }
   function updateWrestle(dt){
     wr.t+=dt;
+    if(P.some(p=>p.cpu)) wrCpu(dt);
     const [A,B]=wr.w;
     if(wr.phase==='intro'){
       // splash -> controls -> moves (A to go on) -> both players press A to ready up -> FIGHT!
@@ -494,7 +566,7 @@
     r.fr=fr;
   }
   function wrestleFinish(){
-    const w=wr.winner.p; HERO=w.hero; showEnding(); $('endSub').textContent=`${w.i+1}P ${w.hero.name} WINS!`;
+    const w=wr.winner.p; HERO=w.hero; showEnding(); miniEndTitle(w);
   }
   // ---------- drawing ----------
   function wrWalkKey(art,o){   // up/down walking views, when that art exists
@@ -655,7 +727,7 @@
       const face=o.p.hero._wrFace||(o.p.hero._wrFace=mkImg(o.p.hero.face));
       ctx.fillStyle=TAG_COL[k]; ctx.fillRect(fx-1,7,30,30); ctx.fillStyle='#1d2f8a'; ctx.fillRect(fx,8,28,28);
       if(imgReady(face)) ctx.drawImage(face, fx, 8, 28, 28);
-      text(`${k+1}P ${o.p.hero.name}`, right?216:40, 9, {align:right?'right':'left', color:TAG_COL[k]});
+      text(`${pTagI(k)} ${o.p.hero.name}`, right?216:40, 9, {align:right?'right':'left', color:TAG_COL[k]});
       const bx=right?140:40, bw=76, fill=Math.round(bw*o.hp/100);
       ctx.fillStyle='#000'; ctx.fillRect(bx-1,22,bw+2,10); ctx.fillStyle='#5a1208'; ctx.fillRect(bx,23,bw,8);
       ctx.fillStyle=o.hp>30?'#ffd23a':(Math.floor(gameTime*6)%2?'#ff3a1a':'#ffd23a');
@@ -667,7 +739,7 @@
       const pn=wr.pin, i=wr.w.indexOf(pn.on), k=clamp(pn.on.esc/pn.need,0,1);
       ctx.fillStyle='#000'; ctx.fillRect(87,37,82,8); ctx.fillStyle='#3a2f22'; ctx.fillRect(88,38,80,6);
       ctx.fillStyle=TAG_COL[i]; const wpx=Math.round(80*k); if(i===0) ctx.fillRect(88,38,wpx,6); else ctx.fillRect(168-wpx,38,wpx,6);
-      if(Math.floor(gameTime*8)%2) text(`${i+1}P TAP A!`, 128, 28, {align:'center', color:'#fff'});
+      if(Math.floor(gameTime*8)%2 && !P[i].cpu) text(`${i+1}P TAP A!`, 128, 28, {align:'center', color:'#fff'});
     }
     if(wr.lock){   // mash meter
       const L=wr.lock, k=clamp(0.5+(L.a-L.d)*0.06,0.05,0.95);
