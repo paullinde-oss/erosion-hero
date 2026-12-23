@@ -1781,6 +1781,9 @@
     srcHeld.kb={}; for(const k of ['kbA','kbB']) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.kb[b]=true;
     // Mini Games vs the CPU: the player uses any controller or either half of the keyboard; the CPU 'presses' cpuHeld
     srcHeld.any={}; for(const k in srcHeld) if(k==='kb'||k.startsWith('pad')) for(const b in srcHeld[k]) if(srcHeld[k][b]) srcHeld.any[b]=true;
+    for(const d of ['up','down','left','right']) if(touchHeld[d]) srcHeld.any[d]=true;   // phone: on-screen stick, A and B
+    if(abHeld.a){ srcHeld.any.action=true; srcHeld.any.wa=true; }
+    if(abHeld.b){ srcHeld.any.back=true; srcHeld.any.wb=true; }
     srcHeld.cpu=cpuHeld;
     if(coop) for(const p of P){ const h=srcHeld[p.src]||{}; p.raw=h;
       p.held={up:!!h.up, down:!!h.down, left:!!h.left, right:!!h.right, action:!!(h.action||h.back)}; }   // B lays too
