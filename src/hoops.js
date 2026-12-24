@@ -20,12 +20,12 @@
     HP_IMG.ready=true; return HP_IMG;
   }
   // shooting spots (feet), the view of him from behind half court, and where that spot's rack stands
-  const HP_SPOTS=[
-    {x:22, y:112, view:'side',            rx:22,  ry:134},
-    {x:52, y:146, view:'threequarter',    rx:34,  ry:174},
-    {x:128,y:166, view:'behind',          rx:97,  ry:172},
-    {x:204,y:146, view:'threequarter_l',  rx:222, ry:174},
-    {x:234,y:112, view:'side_l',          rx:234, ry:134}];
+  const HP_SPOTS=[   // just outside the 3-point line: baseline corners, wings, top of the key (feet point; rack beside it)
+    {x:25, y:90,  view:'side',            rx:22,  ry:114},
+    {x:42, y:128, view:'threequarter',    rx:24,  ry:156},
+    {x:128,y:152, view:'behind',          rx:94,  ry:164},
+    {x:214,y:128, view:'threequarter_l',  rx:232, ry:156},
+    {x:231,y:90,  view:'side_l',          rx:234, ry:114}];
   const HP_RIM={x:128, y:48.5, r:5.5}, HP_FLOOR=84;   // rim centre; the hoop sprite is drawn from HP_RIM.y-2 (the arena art has no hoop)
   const HP_RACK=1.45, HP_RACK_BALL=7;   // rack drawn bigger than the art's 26 px so its balls match the one in his hands
   const HP_TURN=60, HP_SD_TURN=20;            // seconds: a turn, a sudden-death rack
