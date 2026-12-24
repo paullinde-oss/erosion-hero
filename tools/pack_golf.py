@@ -149,6 +149,19 @@ def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=Fa
                     a = a.copy(); y0b, x0b, y1b, x1b = b
                     sub = np.ascontiguousarray(a[y0b:y1b, x0b:x1b, ::-1]); mk = ndimage.binary_dilation(L[y0b:y1b, x0b:x1b], iterations=2).astype(np.uint8) * 255
                     a[y0b:y1b, x0b:x1b] = cv2.inpaint(sub, mk, 7, cv2.INPAINT_TELEA)[..., ::-1]
+        elif anchor == "club":              # 8-frame swing, no ball in the art: the ball sits at the club head in the address frame
+            low = mm[int(mm.shape[0] * 0.9):]; xs = np.nonzero(low.any(0))[0]; fx = x0 + (xs.min() + xs.max()) / 2
+            if not out:                    # first frame (address): find the silver club head near the ground
+                sub = a[y0:y1, x0:x1].astype(int); mx, mn = sub.max(2), sub.min(2)
+                head = mm & (mn > 120) & (mx - mn < 40); head[:int(mm.shape[0] * 0.8)] = False
+                # the club head is the biggest silver blob low down that isn't part of a shoe (shoes sit on the base line)
+                hl, hn = ndimage.label(ndimage.binary_dilation(head, iterations=2)); best = None
+                for i, sl in enumerate(ndimage.find_objects(hl)):
+                    blob = (hl[sl] == i + 1) & head[sl]; n = blob.sum()
+                    dark = (sub[sl].max(2) < 60)[ndimage.binary_dilation(hl[sl] == i + 1, iterations=3)].mean()   # shoes: white soles inside black
+                    if n > 40 and dark < 0.25 and (best is None or n > best[0]): best = (n, x0 + (sl[1].start + sl[1].stop) / 2)
+                last_off = best[1] - fx if best else 0
+            ax = fx + last_off; ay = base
         elif anchor == "feet":                # bottom-centre of the figure's lowest rows (the feet)
             low = mm[int(mm.shape[0] * 0.9):]; xs = np.nonzero(low.any(0))[0]
             ax = x0 + (xs.min() + xs.max()) / 2 if len(xs) else (x0 + x1) / 2
@@ -176,9 +189,9 @@ def texture(name, size=128):
 
 out = {
     # golfers (seen from behind for full shots; side view for putts; facing the camera for reactions)
-    "tiger": {"swing": sheet("golf_tiger_swing", 6, 92, anchor="ball", nologo=True, ball_dx=-52), "putt": sheet("golf_tiger_putt", 4, 60),
+    "tiger": {"swing": sheet("golf_tiger_swing8", 8, 92, anchor="club"), "putt": sheet("golf_tiger_putt", 4, 60),
               "react": sheet("golf_tiger_react", 6, 60)},
-    "happy": {"swing": sheet("golf_happy_swing", 6, 92, anchor="ball"),
+    "happy": {"swing": sheet("golf_happy_swing8", 8, 92, anchor="club"),
               "side": sheet("golf_happy_drive_side", 6, 60), "putt": sheet("golf_happy_putt", 4, 60),
               "react": sheet("golf_happy_react", 6, 60)},
     "clubs": sheet("golf_clubs", 12, 22, rows=2, anchor="box"),

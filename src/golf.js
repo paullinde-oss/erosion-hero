@@ -821,8 +821,8 @@
   // the swing follows the meter: filling the power bar takes the club back, the bar coming back brings it
   // down, the second A is contact, then the follow-through plays out. Frames per golfer (indexes into .swing):
   // addr = over the ball, back = on the way up (last = top), down = on the way down, impact, follow.
-  const GF_SEQ={tiger:{addr:0, back:[2], down:[], impact:3, follow:[4,5]},
-                happy:{addr:0, back:[1,2], down:[1], impact:3, follow:[4,5]}};
+  const GF_SEQ={tiger:{addr:0, back:[1,2,3], down:[4], impact:5, follow:[6,7]},    // 8-frame swing sheets:
+                happy:{addr:0, back:[1,2,3], down:[4], impact:5, follow:[6,7]}};   // address, 3 back, down, impact, 2 through
   function gfSwingFrame(pl){
     const G=GF_IMG[pl.hero.id].swing, q=GF_SEQ[pl.hero.id]||GF_SEQ.happy, ph=gf.phase, M=gf.meter;
     if(ph==='meter' && M){
@@ -849,15 +849,6 @@
     ctx.fillStyle='#c9cbc2'; ctx.beginPath(); ctx.arc(x+r*0.25, cy+r*0.3, r*0.6, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle='#fff'; ctx.fillRect(Math.round(x-r*0.45), Math.round(cy-r*0.55), Math.max(1,Math.round(r*0.45)), Math.max(1,Math.round(r*0.45)));
   }
-  // a club in his hands for frames drawn without one (Tiger standing over the ball / at contact)
-  function gfClub(f, x, y, k){
-    if(!f.hand) return;
-    const hx=x+f.hand[0]*k, hy=y+f.hand[1]*k, cx=x-2.6*k, cy=y-0.6*k;
-    ctx.strokeStyle='#2a2a2a'; ctx.lineWidth=Math.max(1.2, 1.3*k); ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(cx,cy); ctx.stroke();
-    ctx.strokeStyle='#d8dcdf'; ctx.lineWidth=Math.max(0.6, 0.6*k); ctx.beginPath(); ctx.moveTo(hx,hy); ctx.lineTo(cx,cy); ctx.stroke();
-    ctx.fillStyle='#2a2a2a'; ctx.fillRect(cx-2.6*k, cy-1.4*k, 3.8*k, 2.2*k);
-    ctx.fillStyle='#b9bec2'; ctx.fillRect(cx-2.2*k, cy-1.1*k, 3.1*k, 1.5*k);
-  }
   function gfDrawGolfer(pl){
     const S=gf.shot, ph=gf.phase, f=gfSwingFrame(pl);
     const after=S && !S.putt && ['flight','roll','rest'].includes(ph);
@@ -865,7 +856,6 @@
     const k=p.k/37.5, before=['aim','setup','sweep','meter','swing'].includes(ph);
     const tee=before?pl.lie===1:after&&gf.shotTee;
     gfFrame(f, p.x, p.y, k);
-    if(pl.hero.id==='tiger' && f && f.hand && (f===GF_IMG.tiger.swing[GF_SEQ.tiger.addr]||f===GF_IMG.tiger.swing[GF_SEQ.tiger.impact])) gfClub(f, p.x, p.y, k);
     if(before||tee) gfBallAt(p.x, p.y, k, before, tee);
   }
   function gfDrawBall3D(){
