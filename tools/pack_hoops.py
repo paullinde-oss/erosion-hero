@@ -67,9 +67,17 @@ def ball_of(a, m):
     yy, xx = np.mgrid[:m.shape[0], :m.shape[1]]
     circ = (xx - cx) ** 2 + (yy - cy) ** 2 <= (rad * 1.18) ** 2
     lum = (r * 3 + g * 6 + b) / 10
-    orangeish = (r > 85) & (g > 0.25 * r) & (g < 0.72 * r) & (b < 0.32 * r)      # incl. the darker shaded side
+    # Ball shading and skin share colours, so tell them apart by where they connect: skin-coloured pixels joined to
+    # skin just outside the ball (his arm, his head) are hand/arm; the rest of the warm pixels inside are ball.
+    R = rad * 1.18; d2 = (xx - cx) ** 2 + (yy - cy) ** 2
+    warm = m & (r > 55) & (g > 0.2 * r) & (g < 0.66 * r) & (b < 0.36 * r) & (lum >= 70)
+    strict = warm & (g < 0.47 * r) & (b < 0.12 * r)                                 # only the ball is this orange
+    skinish = warm & ~strict
+    ring = skinish & (d2 > R * R) & (d2 <= (R * 1.7) ** 2)
+    lab4, _ = nd.label(skinish)
+    hand = np.isin(lab4, np.unique(lab4[ring])) & (lab4 > 0)
     seam = (lum < 70) & nd.binary_fill_holes(blob)                                  # the black seams inside it
-    ball = m & circ & (orangeish | seam)
+    ball = m & circ & ((warm & ~hand) | seam)
     return cx, cy, rad, ball
 
 _MT = None
@@ -84,19 +92,32 @@ def money_tex():
     return _MT
 
 def to_money(ca, ball):
-    """repaint the orange ball red, white and blue, keeping the art's light and shade (fingers stay on top)"""
-    cx, cy, rad, msk = ball; tex, tm = money_tex(); th, tw = tm.shape
-    out = ca.copy().astype(float); ys, xs = np.where(msk)
+    """repaint the orange ball as the money ball: keep its own black seams, fill each panel between them a solid
+    red, white or blue, and keep the art's light and shade (fingers are skin-coloured, so they stay on top)"""
+    cx, cy, rad, msk = ball
+    out = ca.copy().astype(float)
     lum = (ca[..., 0] * 0.3 + ca[..., 1] * 0.6 + ca[..., 2] * 0.1).astype(float)
-    ref = np.median(lum[msk & (lum > 70)]) if (msk & (lum > 70)).any() else 128
-    R = rad * 1.18                                   # the same circle ball_of() repaints
-    u = np.clip(((xs - cx) / (R * 2) + 0.5) * (tw - 1), 0, tw - 1).astype(int)
-    v = np.clip(((ys - cy) / (R * 2) + 0.5) * (th - 1), 0, th - 1).astype(int)
-    col = np.where(tm[v, u][:, None], tex[v, u], np.array([40, 22, 26.0]))   # off the art's edge: its dark outline
-    shade = np.clip(lum[ys, xs] / ref, 0.45, 1.25)[:, None]
-    seam = lum[ys, xs] < 70
-    col = np.where(seam[:, None], col * 0.35, col * shade)
-    out[ys, xs] = np.clip(col, 0, 255)
+    seam = msk & (lum < 70)
+    panel = msk & ~seam
+    lab, n = nd.label(panel)
+    if not n: return ca
+    sizes = nd.sum(panel, lab, range(1, n + 1))
+    big = [i + 1 for i, z in enumerate(sizes) if z >= max(25, 0.03 * panel.sum())]
+    if not big: big = [int(np.argmax(sizes)) + 1]
+    # panels in order around the centre -> red, white, blue, red, ...
+    ang = {k: np.arctan2(*[v.mean() - c for v, c in zip(np.where(lab == k), (cy, cx))]) for k in big}
+    COLS = [np.array([214, 36, 44.0]), np.array([240, 240, 244.0]), np.array([36, 70, 190.0])]
+    col_of = {k: COLS[i % 3] for i, k in enumerate(sorted(big, key=lambda k: ang[k]))}
+    # small specks take the colour of the nearest big panel
+    bigm = np.isin(lab, big)
+    _, (iy, ix) = nd.distance_transform_edt(~bigm, return_indices=True)
+    near = lab[iy, ix]
+    ref = np.percentile(lum[panel], 70) if panel.any() else 160
+    ys, xs = np.where(panel)
+    base = np.array([col_of[k] for k in near[ys, xs]])
+    shade = np.clip(lum[ys, xs] / ref, 0.45, 1.15)[:, None]
+    out[ys, xs] = np.clip(base * shade, 0, 255)
+    sy, sx = np.where(seam); out[sy, sx] = np.array([22, 18, 34.0])
     return out.astype(np.uint8)
 
 def number_box(a, m):
@@ -138,6 +159,9 @@ def frame(a, m, spr, fx, gy, mirror=False, fixnum=False, withball=True):
                 bx0, by0, bx1, by1 = box; W = vm.shape[1]; mx0, mx1 = W - bx1, W - bx0
                 sa, sm = va[by0:by1, mx0:mx1][:, ::-1].copy(), vm[by0:by1, mx0:mx1][:, ::-1].copy()
                 both = sm & vm[by0:by1, mx0:mx1]
+                if ball:   # leave the ball alone where it sits in front of the number (else half of it flips back)
+                    bm = ball[3][:, ::-1]
+                    both &= ~bm[by0:by1, mx0:mx1] & ~bm[by0:by1, mx0:mx1][:, ::-1]
                 reg = va[by0:by1, mx0:mx1]; reg[both] = sa[both]
         ims.append(shrink(va, vm, 4 / spr))
     im = ims[0]
