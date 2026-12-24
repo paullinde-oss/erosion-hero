@@ -37,7 +37,8 @@ CREW = [  # id, name, line shown on the select screen
     ("michelle", "MICHELLE", "When the storm goes low, she goes high. Every slope covered."),
 ]
 # select-grid face crop (fractions of the portrait); default is the top of the portrait
-FACE_BOX = {"oprah": (0.22, 0.29, 0.78, 0.85)}  # her portrait has a speech bubble up top
+FACE_BOX = {"oprah": (0.22, 0.29, 0.78, 0.85),  # her portrait has a speech bubble up top
+            "tom": (0.07, 0.0, 0.65, 0.58), "happy": (0.24, 0.0, 0.82, 0.58)}  # half-body portraits: crop in on the face
 def uri(img):
     b = io.BytesIO(); img.save(b, "PNG"); return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
 def webp(img):
