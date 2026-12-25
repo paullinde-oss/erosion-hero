@@ -607,7 +607,7 @@
     switch(gf.phase){
       case 'intro': {
         const ins=[gfIn(0).e, gfIn(1).e];
-        if(gf.t>0.6 && ins.some(e=>e.a)){ gfSnd.select(); gf.page++; gf.t=0; if(gf.page>2) gfStartHole(0); }
+        if(gf.t>0.6 && ins.some(e=>e.a)){ gfSnd.select(); gf.page++; gf.t=0; if(gf.page>3) gfStartHole(0); }
         break;
       }
       case 'holeintro': {
@@ -936,6 +936,23 @@
       ctx.fillRect(mx,y-2,1,12);
     }
   }
+  // help page: the meter, with a demo marker running a perfect swing (out to max, back to the line)
+  function gfMeterHelp(){
+    text('THE SWING METER', 128, 18, {size:16, align:'center', color:'#ffd23a'});
+    const X0=44, X1=204, W=X1-X0, y=50, T=gameTime%4.2;
+    for(let x=0;x<W;x++){ const u=1-x/W; ctx.fillStyle=`rgb(${Math.round(60+195*u)},${Math.round(200-120*u)},40)`; ctx.fillRect(X0+x,y,1,8); }
+    ctx.fillStyle='#ffd23a'; ctx.fillRect(X0,y,Math.round(W*0.03),8);
+    ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(X1-Math.round(W*0.035),y,Math.round(W*0.07),8);
+    ctx.fillStyle='#fff'; ctx.fillRect(X1,y-3,1,14);
+    // demo: 0-0.4 wait, fill to max in 1.5 s, back to the line in 1.4 s, hold
+    let u=0, st=1; if(T<0.4) u=0; else if(T<1.9) u=(T-0.4)/1.5; else if(T<3.3){ u=1-(T-1.9)/1.4; st=2; } else { u=0; st=3; }
+    if(st>=2){ ctx.fillStyle='#ff3a1a'; ctx.fillRect(X0-1,y-3,2,14); }
+    const mx=X1-u*W; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.moveTo(mx,y+9); ctx.lineTo(mx-3,y+14); ctx.lineTo(mx+3,y+14); ctx.fill(); ctx.fillRect(mx,y-2,1,12);
+    text('MAX', X0, y-12, {color:'#ffd23a'}); text('LINE', X1+4, y-12, {align:'right', color:'#fff'});
+    text(T<0.4?'PRESS A...':T<1.9?'RUNS LEFT: A = POWER':T<3.3?'COMES BACK: A ON THE LINE':'PERFECT!', 128, y+20, {align:'center', color:'#8fd0ff'});
+    const L=['1. A STARTS THE METER. THE','   MARKER RUNS LEFT.','2. A AGAIN SETS POWER.','   FARTHER LEFT = HARDER.','3. IT COMES BACK RIGHT: HIT','   A ON THE WHITE LINE.','EARLY = HOOKS LEFT','LATE  = SLICES RIGHT','TIP: SLOW SWING = SLOW METER'];
+    L.forEach((l,n)=>text(l, 14, 86+n*14, {color:n>=6?(n===8?'#8fd0ff':'#ffb08a'):(n%2?'#fff':'#eee3c8')}));
+  }
   function gfSetupPanel(pl){
     const s=pl.set, x=56, y=92;
     gfBox(x,y,144,88);
@@ -1099,12 +1116,15 @@
         text('18 HOLES  STROKE PLAY', 128, 56, {align:'center', color:'#fff3c4'});
       } else {
         ctx.fillStyle='#0d2414'; ctx.fillRect(0,0,256,240);
-        const page=gf.page===1
-          ? ['HOW TO SWING', ['LEFT/RIGHT = AIM','A = SHOT SETUP','  SWING SPEED, SPIN, HEIGHT','A = START THE ARROW','A = LOCK AIM, START METER','A = POWER (FAR LEFT = MAX)','A = ON THE LINE = STRAIGHT','DRIVER + MAX + DEAD ON','  = SUPER SHOT!']]
-          : ['ON THE GREEN', ['LEFT/RIGHT = AIM THE PUTT','UP/DOWN = SOFT/MEDIUM/FIRM','A = START, A = POWER','ARROWS SHOW THE SLOPE','','SELECT = SCORECARD','START = PAUSE','FARTHEST FROM THE HOLE','  PLAYS NEXT. 10 MAX A HOLE.']];
-        text(page[0], 128, 22, {size:16, align:'center', color:'#ffd23a'});
-        page[1].forEach((l,n)=>text(l, 18, 52+n*17, {color:n%2?'#fff':'#eee3c8'}));
-        text(`${gf.page}/2`, 248, 222, {align:'right', color:'#8a7a5a'});
+        if(gf.page===2){ gfMeterHelp(); }
+        else {
+          const page=gf.page===1
+            ? ['HOW TO SWING', ['LEFT/RIGHT = AIM','A = SHOT SETUP','  SWING SPEED, SPIN, HEIGHT','A = START THE ARROW','A = LOCK AIM + START METER','  (NEXT PAGE: THE METER)','','DRIVER + MAX + DEAD ON','  = SUPER SHOT!']]
+            : ['ON THE GREEN', ['LEFT/RIGHT = AIM THE PUTT','UP/DOWN = SOFT/MEDIUM/FIRM','A = START, A = POWER','ARROWS SHOW THE SLOPE','','SELECT = SCORECARD','START = PAUSE','FARTHEST FROM THE HOLE','  PLAYS NEXT. 10 MAX A HOLE.']];
+          text(page[0], 128, 22, {size:16, align:'center', color:'#ffd23a'});
+          page[1].forEach((l,n)=>text(l, 18, 52+n*17, {color:n%2?'#fff':'#eee3c8'}));
+        }
+        text(`${gf.page}/3`, 248, 222, {align:'right', color:'#8a7a5a'});
       }
       if(gf.t>0.6 && blink) text('PRESS A', 128, 222, {align:'center', color:'#fff3c4'});
       return;
