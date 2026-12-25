@@ -100,6 +100,68 @@ def logo(a, m, box):
             out[y0:y1, x0:x1][sl] |= reg
     return out
 
+CLUB_DOWN = (0, 4)   # swing frames with the club head on the ground (address, impact)
+STEP_BACK = 18     # source px: the golfer stands this much farther from the ball than the art draws him
+def lengthen_club(a, m, box, d):
+    """the club on the ground (address, impact): shear its shaft so the head lands d px farther out, same height.
+    Returns new (a, m, box)."""
+    y0, x0, y1, x1 = box; H, W = m.shape
+    sub = a[y0:y1, x0:x1].astype(int); mm = m[y0:y1, x0:x1]
+    mx, mn = sub.max(2), sub.min(2)
+    silver = mm & (mn > 110) & (mx - mn < 45); silver[:int(mm.shape[0] * 0.45)] = False
+    lab, n = ndimage.label(ndimage.binary_dilation(silver, iterations=1))
+    if not n: return a, m, box
+    # the club: the silver blob reaching lowest-rightmost (the head on the ground)
+    best = max(range(1, n + 1), key=lambda i: (np.nonzero(lab == i)[1].max() + np.nonzero(lab == i)[0].max()))
+    club = (lab == best) & mm
+    club |= ndimage.binary_dilation(club, iterations=2) & mm & (mx < 130) & (mx - mn < 40)   # its dark outline
+    ys, xs = np.nonzero(club); yh, yb = ys.min(), ys.max()
+    x1n = min(W, x1 + d + 2); a2 = a.copy(); m2 = m.copy()
+    m2[y0:y1, x0:x1][club] = False
+    for y, x in zip(ys, xs):
+        nx = x0 + x + int(round(d * (y - yh) / max(1, yb - yh)))
+        if nx < W: a2[y0 + y, nx] = a[y0 + y, x0 + x]; m2[y0 + y, nx] = True
+    # fill one-pixel gaps the shear opened along the shaft
+    gap = ~m2[y0:y1, x0:x1n] & ndimage.binary_closing(m2[y0:y1, x0:x1n], structure=np.ones((1, 3)))
+    gy, gx = np.nonzero(gap); gap[:yh] = False
+    for y, x in zip(*np.nonzero(gap)):
+        a2[y0 + y, x0 + x] = a2[y0 + y, x0 + x - 1]; m2[y0 + y, x0 + x] = True
+    # bits of the old outline left floating where the shaft was
+    fl, fn = ndimage.label(m2[y0:y1, x0:x1n])
+    if fn > 1:
+        sz = ndimage.sum(m2[y0:y1, x0:x1n], fl, range(1, fn + 1))
+        for i in np.nonzero(sz < 60)[0]: m2[y0:y1, x0:x1n][fl == i + 1] = False
+    return a2, m2, (y0, x0, y1, x1n)
+
+HEAD_TILT = {"golf_happy_swing_side": (0.23, 18, (0, 1, 3, 4))}   # sheet: (neck row as fraction of height, degrees, frames)
+def tilt_head(a, m, box, frac, deg):
+    """turn the head (rows above the neck) chin-down about the neck, so he looks down at the ball"""
+    y0, x0, y1, x1 = box; ny = y0 + int((y1 - y0) * frac)
+    hm = m[y0:ny, x0:x1].copy()
+    hl, hn = ndimage.label(hm)
+    if hn > 1: hm = hl == 1 + int(np.argmax(ndimage.sum(hm, hl, range(1, hn + 1))))   # the head only, not a club up there
+    xs = np.nonzero(hm[-1])[0]
+    if not len(xs): return a, m
+    px, py = (xs.min() + xs.max()) / 2, ny - y0            # pivot: middle of the neck, in head-crop coords
+    pad = 12; H, W = ny - y0 + pad, x1 - x0
+    rgba = np.zeros((H, W, 4), np.uint8); rgba[:ny - y0, :, :3] = a[y0:ny, x0:x1]; rgba[:ny - y0, :, 3] = hm * 255
+    r = np.asarray(Image.fromarray(rgba, "RGBA").rotate(-deg, resample=Image.NEAREST, center=(px, py)))
+    a2, m2 = a.copy(), m.copy()
+    m2[y0:ny, x0:x1][hm] = False                           # the head comes back rotated
+    on = r[..., 3] > 0; ys, xs2 = np.nonzero(on)
+    keep = (y0 + ys < y1)
+    yy, xx = y0 + ys[keep], x0 + xs2[keep]
+    below = yy >= ny; fresh = ~below | ~m[yy, xx]           # under the neck line: don't paint over the body
+    a2[yy[fresh], xx[fresh]] = r[ys[keep][fresh], xs2[keep][fresh], :3]; m2[yy[fresh], xx[fresh]] = True
+    # gaps the turn opened around the neck: fill from the nearest painted pixel
+    r0, r1 = max(y0, ny - 26), min(y1, ny + 8); reg = m2[r0:r1, x0:x1]
+    gaps = (nd_fill := ndimage.binary_fill_holes(ndimage.binary_closing(reg, iterations=3))) & ~reg
+    if gaps.any():
+        _, (iy, ix) = ndimage.distance_transform_edt(~reg, return_indices=True)
+        gy, gx = np.nonzero(gaps)
+        a2[r0 + gy, x0 + gx] = a2[r0 + iy[gy, gx], x0 + ix[gy, gx]]; m2[r0 + gy, x0 + gx] = True
+    return a2, m2
+
 def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=False, nologo=False, ball_dx=None):
     """frames of one sheet. logical_h: drawn height of the tallest frame (the reference size for the sheet)."""
     a, m = keyed(G / f"{name}.png")
@@ -161,7 +223,11 @@ def sheet(name, n, logical_h, rows=1, anchor="feet", store=4, force=(), slots=Fa
                     dark = (sub[sl].max(2) < 60)[ndimage.binary_dilation(hl[sl] == i + 1, iterations=3)].mean()   # shoes: white soles inside black
                     if n > 40 and dark < 0.25 and (best is None or n > best[0]): best = (n, x0 + (sl[1].start + sl[1].stop) / 2)
                 last_off = best[1] - fx if best else 0
-            ax = fx + last_off; ay = base
+            ax = fx + last_off + STEP_BACK; ay = base
+            if name in HEAD_TILT and len(out) in HEAD_TILT[name][2]:
+                a, om = tilt_head(a, om, b, *HEAD_TILT[name][:2])
+            if len(out) in CLUB_DOWN:
+                a, om, b = lengthen_club(a, om, b, STEP_BACK); y0, x0, y1, x1 = b
         elif anchor == "feet":                # bottom-centre of the figure's lowest rows (the feet)
             low = mm[int(mm.shape[0] * 0.9):]; xs = np.nonzero(low.any(0))[0]
             ax = x0 + (xs.min() + xs.max()) / 2 if len(xs) else (x0 + x1) / 2
