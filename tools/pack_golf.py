@@ -188,10 +188,10 @@ def texture(name, size=128):
     return b64(im, 90)
 
 out = {
-    # golfers (seen from behind for full shots; side view for putts; facing the camera for reactions)
+    # golfers (side-on over the ball for full shots; side view for putts; facing the camera for reactions)
     "tiger": {"swing": sheet("golf_tiger_swing_side", 8, 107, anchor="club"), "putt": sheet("golf_tiger_putt", 4, 60),
               "react": sheet("golf_tiger_react", 6, 60)},
-    "happy": {"swing": sheet("golf_happy_swing8", 8, 92, anchor="club"),
+    "happy": {"swing": sheet("golf_happy_swing_side", 8, 107, anchor="club"),
               "side": sheet("golf_happy_drive_side", 6, 60), "putt": sheet("golf_happy_putt", 4, 60),
               "react": sheet("golf_happy_react", 6, 60)},
     "clubs": sheet("golf_clubs", 12, 22, rows=2, anchor="box"),

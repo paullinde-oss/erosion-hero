@@ -822,7 +822,7 @@
   // down, the second A is contact, then the follow-through plays out. Frames per golfer (indexes into .swing):
   // addr = over the ball, back = on the way up (last = top), down = on the way down, impact, follow.
   const GF_SEQ={tiger:{addr:0, back:[1,2], down:[3], impact:4, follow:[5,6,7]},    // 8-frame swing sheets:
-                happy:{addr:0, back:[1,2,3], down:[4], impact:5, follow:[6,7]}};   // address, 3 back, down, impact, 2 through
+                happy:{addr:0, back:[1,2], down:[3], impact:4, follow:[5,6,7]}};   // address, 2 back, down, impact, 3 through
   function gfSwingFrame(pl){
     const G=GF_IMG[pl.hero.id].swing, q=GF_SEQ[pl.hero.id]||GF_SEQ.happy, ph=gf.phase, M=gf.meter;
     if(ph==='meter' && M){
